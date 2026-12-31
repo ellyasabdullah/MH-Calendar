@@ -360,8 +360,8 @@
                 <button id="btnSaveClientId" type="button" class="px-2.5 py-1.5 rounded-lg bg-mh-olive hover:bg-mh-oliveDark text-white text-[11px] font-bold cursor-pointer shrink-0">
                   Save
                 </button>
-                <button id="btnResetClientId" type="button" title="Reset to default Client ID" class="px-2.5 py-1.5 rounded-lg bg-[#EFE0D3] hover:bg-[#E7D4C3] text-mh-ink text-[11px] font-semibold cursor-pointer shrink-0">
-                  Reset
+                <button id="btnResetClientId" type="button" title="Clear saved Client ID" class="hidden px-2.5 py-1.5 rounded-lg bg-[#EFE0D3] hover:bg-[#E7D4C3] text-mh-ink text-[11px] font-semibold cursor-pointer shrink-0">
+                  Clear
                 </button>
               </div>
             </div>
@@ -379,9 +379,10 @@
             </div>
 
             <ol class="list-decimal pl-4 space-y-1 text-[11px] text-mh-muted leading-snug">
-              <li>In <span class="font-semibold text-mh-ink">Google Cloud Console</span>, enable <span class="font-semibold text-mh-ink">Google Calendar API</span> for this project.</li>
-              <li>Add the scope <code class="font-mono text-mh-oliveDeep">https://www.googleapis.com/auth/calendar</code> and list colleagues under <span class="font-semibold text-mh-ink">Test users</span> (up to 100 while unverified).</li>
-              <li>Add the origin above under <span class="font-semibold text-mh-ink">Clients → Authorized JavaScript origins</span> (no trailing slash or repo path).</li>
+              <li>In <span class="font-semibold text-mh-ink">Google Cloud Console</span>, create or select a project and enable <span class="font-semibold text-mh-ink">Google Calendar API</span>.</li>
+              <li>Open <span class="font-semibold text-mh-ink">Google Auth platform</span> → <span class="font-semibold text-mh-ink">Get started</span>, set Audience to <span class="font-semibold text-mh-ink">External</span>, then add colleagues under <span class="font-semibold text-mh-ink">Audience → Test users</span> (up to 100 while unverified).</li>
+              <li>Under <span class="font-semibold text-mh-ink">Data Access</span>, add the scope <code class="font-mono text-mh-oliveDeep">https://www.googleapis.com/auth/calendar</code>.</li>
+              <li>Under <span class="font-semibold text-mh-ink">Clients → Create client</span>, choose <span class="font-semibold text-mh-ink">Web application</span>, paste the origin above into <span class="font-semibold text-mh-ink">Authorized JavaScript origins</span> (no trailing slash or repo path), leave Redirect URIs blank, then paste the new Client ID above and tap <span class="font-semibold text-mh-ink">Save</span>.</li>
             </ol>
           </div>
         </details>
@@ -421,9 +422,10 @@
       const ROSTER_STORAGE_KEY = "mh_roster_cal_saved_v1";
       const CLEARED_STORAGE_KEY = "mh_roster_cal_cleared_v1";
       const CREW_HEADER = "WAN ELLYAS BIN WAN ABDULLAH (2357971 | KUL | FS)";
-      const GOOGLE_CLIENT_ID_KEY = "mh_google_client_id_v1";
-      // Pre-filled from your Google Cloud project (Roster Tool); editable inside Sync -> Setup
-      const DEFAULT_GOOGLE_CLIENT_ID = "428226096033-pqtp22fvecsq06lh85813d34rs434ihh.apps.googleusercontent.com";
+      // Bumped storage key so the new Client ID takes effect automatically over any cached old ID
+      const GOOGLE_CLIENT_ID_KEY = "mh_google_client_id_v2";
+      // Pre-filled MH Cal Sync OAuth Web Client ID for all crew members (editable in Sync -> Setup)
+      const DEFAULT_GOOGLE_CLIENT_ID = "587432907281-vta92tol9r8g1d7r5l12cbdk1er2sb1r.apps.googleusercontent.com";
       const GOOGLE_CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar";
 
       const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -2057,8 +2059,10 @@
         $("googleOriginDisplay").textContent =
           isGoogleOriginSupported() ? location.origin : "Host on HTTPS / GitHub Pages first";
 
+        const hasClientId = Boolean(googleState.clientId && googleState.clientId.indexOf(".apps.googleusercontent.com") !== -1);
         const connected = hasValidGoogleToken();
         $("btnGoogleSignOut").classList.toggle("hidden", !connected);
+        $("btnResetClientId").classList.toggle("hidden", !googleState.clientId);
 
         const actionBtn = $("btnGoogleAction");
         actionBtn.disabled = googleState.syncing;
@@ -2072,7 +2076,10 @@
         }
 
         if (!googleState.syncing) {
-          if (!isGoogleOriginSupported()) {
+          if (!hasClientId) {
+            setGoogleStatus("No OAuth Client ID set yet. Paste your new Client ID under Setup below and tap Save.");
+            $("googleSetupDetails").open = true;
+          } else if (!isGoogleOriginSupported()) {
             setGoogleStatus("Google Sign-In requires HTTPS (like your GitHub Pages URL) or localhost. Use .ics if testing in Preview.");
           } else if (connected) {
             setGoogleStatus("Signed in" + (googleState.userEmail ? " as " + googleState.userEmail : "") + ". Tap Sync Now to push " + events.length + " events.");
@@ -2149,6 +2156,11 @@
 
         if (state.events.length === 0) {
           setGoogleError("No events loaded — upload a roster file first.");
+          return;
+        }
+        if (!googleState.clientId || googleState.clientId.indexOf(".apps.googleusercontent.com") === -1) {
+          setGoogleError("Paste your new Google OAuth Client ID under Setup and tap Save first.");
+          $("googleSetupDetails").open = true;
           return;
         }
         if (!isGoogleOriginSupported()) {
@@ -2998,7 +3010,7 @@
           saveGoogleClientId(DEFAULT_GOOGLE_CLIENT_ID);
           setGoogleError("");
           updateGoogleModalUi();
-          showToast("Reset to default Client ID");
+          showToast(DEFAULT_GOOGLE_CLIENT_ID ? "Reset to default Client ID" : "Cleared saved Client ID");
         });
         $("btnCopyOrigin").addEventListener("click", function () {
           if (!isGoogleOriginSupported()) {
