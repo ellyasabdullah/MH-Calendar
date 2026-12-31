@@ -1,0 +1,2729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#686D5A" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MH Cal Sync" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <title>Crew Roster — Google Calendar Importer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter font with clean system fallback -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    // Synced MH Roster & MH Flights color palette
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ["Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica", "Arial", "sans-serif"]
+          },
+          colors: {
+            mh: {
+              olive: "#686D5A",          // Header bar, MON–FRI headers, table header, month title
+              oliveDark: "#585D4C",      // Subtle dark header buttons & active borders
+              oliveDeep: "#4B5040",      // Deep olive border / weekday number ink
+              sage: "#C9CFBB",           // Soft sage primary export button (matches PDF in MH Flights)
+              sageSoft: "#E6EAE0",       // Reporting / day-trip tint
+              sageBorder: "#9CA38C",     // Reporting border
+              peach: "#CFA994",          // Main dusty-peach canvas backdrop
+              peachLight: "#FBECE0",     // Cream-peach pills & Share button
+              peachWash: "#FDF0E6",      // All-day hotel / AWAY card surface
+              peachBorder: "#D6A28B",    // All-day hotel / AWAY border
+              clay: "#D1A288",           // Primary Upload button
+              terracotta: "#C48E76",     // SAT–SUN headers & Home accent
+              terracottaText: "#8A523B", // High-contrast terracotta ink for layovers & weekend dates
+              ink: "#2E3127",            // Primary crisp dark text
+              muted: "#6E7264"           // Secondary muted text
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --mh-olive: #686D5A;
+      --mh-olive-dark: #585D4C;
+      --mh-peach: #CFA994;
+      --mh-peach-light: #FBECE0;
+      --mh-terracotta: #C48E76;
+      --mh-ink: #2E3127;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--mh-peach);
+      color: var(--mh-ink);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Subtle custom scrollbars aligned to MH Roster / MH Flights */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #C49E88;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(88, 93, 76, 0.55);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(88, 93, 76, 0.8);
+    }
+
+    /* Safe-area spacing for installed standalone mode (notches & home bar) */
+    body {
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .mh-safe-header {
+      padding-top: env(safe-area-inset-top);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-mh-peach text-mh-ink overflow-x-hidden">
+
+  <!-- Full-Width MH Olive Top Bar (matches MH Roster & MH Flights) -->
+  <header class="sticky top-0 z-30 w-full bg-mh-olive text-white shadow-md mh-safe-header">
+    <div class="w-full max-w-7xl mx-auto px-3 sm:px-5 py-2.5 sm:py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+      <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg border border-white/35 bg-white/10 flex items-center justify-center shrink-0 select-none">
+          <span class="text-xs font-extrabold tracking-tight text-white">MH</span>
+        </div>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 id="headerTitle" class="text-base sm:text-lg font-bold tracking-tight text-white truncate">
+              Crew Roster — Jan 2027
+            </h1>
+            <span id="headerMeta" class="inline-flex items-center rounded-full bg-white/15 text-mh-peachLight border border-white/25 px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold">
+              2357971 • KUL • FS
+            </span>
+          </div>
+          <p id="headerCrewName" class="text-[11px] font-medium tracking-wide text-mh-peachLight/90 truncate">
+            WAN ELLYAS BIN WAN ABDULLAH
+          </p>
+        </div>
+      </div>
+
+      <!-- Toolbar: Grid/Table switcher, Upload, .ics, .csv, icon-only Share -->
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <div role="tablist" aria-label="Roster View" class="inline-flex p-0.5 rounded-xl bg-mh-oliveDark border border-white/25">
+          <button id="btnViewCalendar" type="button" role="tab" aria-selected="true" class="px-3 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold bg-mh-peachLight text-mh-ink shadow-sm transition cursor-pointer">
+            Grid
+          </button>
+          <button id="btnViewTable" type="button" role="tab" aria-selected="false" class="px-3 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold text-white/85 hover:text-white transition cursor-pointer">
+            Table
+          </button>
+        </div>
+
+        <!-- Hidden file input for uploading monthly roster spreadsheets -->
+        <input id="rosterFileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+        <button id="btnOpenFile" type="button" title="Upload roster spreadsheet (.xlsx, .xls, .csv)" class="inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-mh-clay hover:bg-[#DCAD93] text-[#1F201B] text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <span>Upload</span>
+        </button>
+
+        <button id="btnMergedIcs" type="button" class="px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-mh-sage hover:bg-[#D4DAC7] text-[#23261E] shadow-sm transition cursor-pointer">
+          .ics
+        </button>
+
+        <button id="btnMergedCsv" type="button" class="px-3 py-2 rounded-xl bg-mh-oliveDark hover:bg-[#4D5242] text-white text-xs sm:text-sm font-semibold border border-white/30 transition cursor-pointer">
+          .csv
+        </button>
+
+        <button id="btnAppsScript" type="button" title="Google Apps Script for Roster, Work &amp; Default calendars" class="px-3 py-2 rounded-xl bg-mh-oliveDark hover:bg-[#4D5242] text-white text-xs sm:text-sm font-semibold border border-white/30 transition cursor-pointer">
+          Script
+        </button>
+
+        <button id="btnShareIcs" type="button" aria-label="Share merged .ics file" title="Share merged .ics file to your Calendar app" class="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-mh-peachLight hover:bg-white text-mh-ink border border-white/40 shadow-sm transition cursor-pointer">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="w-full max-w-7xl mx-auto px-3 sm:px-5 py-4 sm:py-5 space-y-3 sm:space-y-4">
+
+    <!-- Error Banner (only visible if initialization fails) -->
+    <div id="errorBanner" class="hidden rounded-xl border border-red-300 bg-red-50 text-red-900 px-4 py-3 text-xs sm:text-sm font-semibold"></div>
+
+    <!-- Compact Summary Tiles (cream-peach pills matching MH Roster/Flights control bar) -->
+    <section aria-label="Roster Summary" class="grid grid-cols-3 gap-2 sm:gap-3">
+      <div class="rounded-2xl bg-mh-peachLight border border-[#8E8C7D]/55 px-3 py-2.5 sm:px-4 sm:py-2.5 flex items-center justify-between shadow-sm">
+        <div class="min-w-0">
+          <div class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-mh-ink truncate">Flights</div>
+          <div class="text-[10px] sm:text-[11px] font-medium text-mh-muted truncate">Roster</div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="hidden sm:inline-block w-2.5 h-2.5 rounded-sm bg-mh-olive"></span>
+          <span id="tileFlightsCount" class="text-lg sm:text-2xl font-extrabold tabular-nums text-mh-oliveDeep">14</span>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-mh-peachLight border border-[#8E8C7D]/55 px-3 py-2.5 sm:px-4 sm:py-2.5 flex items-center justify-between shadow-sm">
+        <div class="min-w-0">
+          <div class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-mh-ink truncate">Reporting</div>
+          <div id="tileReportSub" class="text-[10px] sm:text-[11px] font-medium text-mh-muted truncate">Work • -4h</div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="hidden sm:inline-block w-2.5 h-2.5 rounded-sm bg-mh-sageSoft border border-mh-sageBorder"></span>
+          <span id="tileReportsCount" class="text-lg sm:text-2xl font-extrabold tabular-nums text-mh-oliveDeep">12</span>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-mh-peachLight border border-[#8E8C7D]/55 px-3 py-2.5 sm:px-4 sm:py-2.5 flex items-center justify-between shadow-sm">
+        <div class="min-w-0">
+          <div class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-mh-ink truncate">Hotels</div>
+          <div class="text-[10px] sm:text-[11px] font-medium text-mh-muted truncate">Default • All day</div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="hidden sm:inline-block w-2.5 h-2.5 rounded-sm bg-mh-peachWash border border-mh-peachBorder"></span>
+          <span id="tileHotelsCount" class="text-lg sm:text-2xl font-extrabold tabular-nums text-mh-terracottaText">6</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Reporting Start Lead-Time Strip (centered cream pill matching MH Roster controls) -->
+    <section aria-label="Reporting Start Offset" class="flex flex-wrap items-center justify-center sm:justify-between gap-2 rounded-full bg-mh-peachLight border border-[#8E8C7D]/55 px-4 py-2 shadow-sm">
+      <div class="flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-mh-ink">
+        <span>Reporting starts:</span>
+        <div role="group" aria-label="Reporting lead time" class="inline-flex p-0.5 rounded-full bg-[#EFE0D3] border border-[#9E9789]/55">
+          <button id="btnLead3" type="button" class="px-2.5 py-1 rounded-full text-xs font-semibold text-mh-ink/80 hover:text-mh-ink transition cursor-pointer">
+            3h before
+          </button>
+          <button id="btnLead4" type="button" class="px-2.5 py-1 rounded-full text-xs font-bold bg-mh-olive text-white shadow-sm transition cursor-pointer">
+            4h before
+          </button>
+          <button id="btnLead0" type="button" class="px-2.5 py-1 rounded-full text-xs font-semibold text-mh-ink/80 hover:text-mh-ink transition cursor-pointer">
+            Exact
+          </button>
+        </div>
+      </div>
+      <div id="leadPreviewHint" class="text-[11px] sm:text-xs font-medium text-mh-muted tabular-nums">
+        e.g. MH156 report 17:30 MYT → 13:30 – 17:30
+      </div>
+    </section>
+
+    <!-- Calendar Grid White Sheet (styled directly after MH Roster) -->
+    <main id="calendarSection" class="rounded-2xl bg-white border border-[#B5927E]/50 shadow-lg p-3 sm:p-5 overflow-hidden">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 pb-2.5 mb-2.5 border-b-2 border-mh-olive">
+        <div class="min-w-0">
+          <h2 id="calendarTitle" class="text-xl sm:text-2xl font-extrabold uppercase tracking-tight leading-none text-mh-olive">
+            <span>JANUARY</span><span class="text-[#A5A99D] font-normal ml-1.5">2027</span><span class="text-mh-muted text-xs sm:text-sm font-semibold normal-case tracking-normal ml-2">(+ Feb 1–3)</span>
+          </h2>
+          <p id="calendarBaseLine" class="mt-1 text-[11px] font-semibold uppercase tracking-wider text-mh-muted">
+            BASE: KUL • MYT (UTC+8)
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-mh-muted">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-sm bg-mh-olive"></span>Roster
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-sm bg-mh-sageSoft border border-mh-sageBorder"></span>Work
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-sm bg-mh-peachWash border border-mh-peachBorder"></span>Default
+          </span>
+        </div>
+      </div>
+
+      <!-- Weekday Header Pills (MON–FRI Olive, SAT–SUN Terracotta, matching MH Roster) -->
+      <div class="hidden md:grid grid-cols-7 gap-1.5 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-white">
+        <div class="rounded-md bg-mh-olive px-2 py-1.5 text-center">Mon</div>
+        <div class="rounded-md bg-mh-olive px-2 py-1.5 text-center">Tue</div>
+        <div class="rounded-md bg-mh-olive px-2 py-1.5 text-center">Wed</div>
+        <div class="rounded-md bg-mh-olive px-2 py-1.5 text-center">Thu</div>
+        <div class="rounded-md bg-mh-olive px-2 py-1.5 text-center">Fri</div>
+        <div class="rounded-md bg-mh-terracotta px-2 py-1.5 text-center">Sat</div>
+        <div class="rounded-md bg-mh-terracotta px-2 py-1.5 text-center">Sun</div>
+      </div>
+
+      <div id="calendarGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-7 gap-1.5"></div>
+    </main>
+
+    <!-- Event Table White Sheet (styled after MH Flights tables) -->
+    <section id="tableSection" class="hidden rounded-2xl bg-white border border-[#B5927E]/50 shadow-lg p-3 sm:p-5 overflow-hidden">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 pb-2.5 mb-3 border-b-2 border-mh-olive">
+        <h2 id="tableTitle" class="text-base sm:text-lg font-extrabold uppercase tracking-tight text-mh-olive">
+          All Scheduled Events (32)
+        </h2>
+        <span class="text-[11px] sm:text-xs font-semibold text-mh-muted">Flights/Reports in MYT (UTC+8) • Hotels as all-day local dates</span>
+      </div>
+      <div class="overflow-x-auto rounded-xl border border-[#D4D6CE]">
+        <table class="w-full text-left border-collapse min-w-[680px]">
+          <thead>
+            <tr class="bg-mh-olive text-[11px] font-bold uppercase tracking-wider text-white">
+              <th class="px-3.5 py-2.5">Calendar</th>
+              <th class="px-3.5 py-2.5">Event</th>
+              <th class="px-3.5 py-2.5">Start (MYT)</th>
+              <th class="px-3.5 py-2.5">End (MYT)</th>
+              <th class="px-3.5 py-2.5">Station Local</th>
+              <th class="px-3.5 py-2.5">Location</th>
+            </tr>
+          </thead>
+          <tbody id="eventTableBody" class="divide-y divide-[#E2E4DC] text-xs sm:text-[13px]"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Google Apps Script Modal (Roster, Work & Default Calendar auto-sync) -->
+  <div id="scriptModal" role="dialog" aria-modal="true" aria-labelledby="scriptModalTitle" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-5 bg-mh-ink/55 backdrop-blur-sm">
+    <div class="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl bg-white border border-[#B5927E]/60 shadow-2xl overflow-hidden">
+      <!-- Modal Header -->
+      <div class="bg-mh-olive text-white px-4 py-3 flex items-center justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <h2 id="scriptModalTitle" class="text-sm sm:text-base font-bold tracking-tight">Google Apps Script</h2>
+          <p id="scriptModalMeta" class="text-[11px] text-mh-peachLight/90 truncate">Roster • Work • Default</p>
+        </div>
+        <button id="btnCloseScript" type="button" aria-label="Close script modal" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/25 transition cursor-pointer shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Concise Usage Strip -->
+      <div class="bg-mh-peachLight border-b border-[#D6A28B]/50 px-4 py-2.5 text-[11px] sm:text-xs font-medium text-mh-ink shrink-0">
+        1. Copy this script → 2. Open <span class="font-bold">script.google.com</span> (New project), paste &amp; save → 3. Click <span class="font-bold">Run</span> (<code class="font-semibold text-mh-oliveDeep">syncRosterToCalendar</code>). Re-runs update existing events in place via <code class="font-semibold text-mh-oliveDeep">[RosterUID]</code>.
+      </div>
+
+      <!-- Generated Script Viewer -->
+      <div class="p-3 sm:p-4 flex-1 min-h-0 flex flex-col">
+        <textarea id="scriptCodeArea" readonly spellcheck="false" aria-label="Generated Google Apps Script code" class="w-full flex-1 min-h-[240px] sm:min-h-[320px] rounded-xl bg-[#2E3127] text-[#FBECE0] border border-mh-oliveDeep p-3 font-mono text-[11px] sm:text-xs leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-mh-terracotta"></textarea>
+      </div>
+
+      <!-- Modal Actions -->
+      <div class="px-4 py-3 bg-[#F6F7F3] border-t border-[#E2E4DC] flex flex-wrap items-center justify-end gap-2 shrink-0">
+        <button id="btnDownloadScript" type="button" class="px-3.5 py-2 rounded-xl bg-mh-sage hover:bg-[#D4DAC7] text-[#23261E] text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
+          .gs
+        </button>
+        <button id="btnCopyScript" type="button" class="px-4 py-2 rounded-xl bg-mh-olive hover:bg-mh-oliveDark text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
+          Copy
+        </button>
+        <button id="btnShareScript" type="button" aria-label="Share .gs script file" title="Share .gs script file" class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-mh-peachLight hover:bg-white text-mh-ink border border-[#8E8C7D]/45 shadow-sm transition cursor-pointer">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Drag & Drop Overlay (shown while dragging a roster file over the window) -->
+  <div id="dropOverlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-6 bg-mh-olive/75 backdrop-blur-sm pointer-events-none">
+    <div class="rounded-2xl border-2 border-dashed border-mh-olive bg-mh-peachLight px-8 py-7 text-center shadow-2xl">
+      <div class="text-base sm:text-lg font-extrabold text-mh-ink">Drop roster file to upload</div>
+      <div class="mt-1 text-xs sm:text-sm font-medium text-mh-muted">Supports iFlightCMS .xlsx, .xls, and .csv</div>
+    </div>
+  </div>
+
+  <!-- Inline Toast Notification (no alert()/confirm()) -->
+  <div id="toast" role="status" aria-live="polite" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-mh-oliveDark text-mh-peachLight text-xs sm:text-sm font-semibold shadow-xl border border-white/25 transition-opacity duration-200 max-w-[92vw] text-center"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // Bumped storage key so 4h before takes effect cleanly as the default
+      const LEAD_STORAGE_KEY = "mh_roster_lead_hours_v2";
+      const ROSTER_STORAGE_KEY = "mh_roster_cal_saved_v1";
+      const CREW_HEADER = "WAN ELLYAS BIN WAN ABDULLAH (2357971 | KUL | FS)";
+      const SHEETJS_URL = "https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js";
+
+      // Verified Jan 2027 (+ Feb 1–3 spillover) iFlightCMS roster events (all timestamps UTC)
+      // Debriefs and Days Off intentionally skipped per user preference.
+      // Counts: 14 Flights (Roster), 12 Reporting Times (Work), 6 Hotel Layovers (Default) = 32 events.
+      const BASE_EVENTS = [
+        {
+          id: "rpt-01",
+          uid: "mh-rpt-mh156-20270102@roster",
+          calendar: "Work",
+          category: "report",
+          title: "Report MH156 (KUL)",
+          location: "KUL Airport",
+          depStn: "KUL",
+          arrStn: "JED",
+          reportUtc: "2027-01-02T09:30:00Z",
+          depUtc: "2027-01-02T11:00:00Z",
+          pairing: "156-01/02012027/C",
+          aircraft: "333",
+          workType: "OP"
+        },
+        {
+          id: "flt-01",
+          uid: "mh-flt-mh156-20270102@roster",
+          calendar: "Roster",
+          category: "flight",
+          title: "MH156 KUL → JED",
+          location: "KUL → JED",
+          depStn: "KUL",
+          arrStn: "JED",
+          startUtc: "2027-01-02T11:00:00Z",
+          endUtc: "2027-01-02T20:40:00Z",
+          pairing: "156-01/02012027/C",
+          aircraft: "333",
+          workType: "OP",
+          flyingHrs: "09:40",
+          dutyHrs: "11:40"
+        },
+        {
+          id: "lay-01",
+          uid: "mh-lay-jed-20270102@roster",
+          calendar: "Default",
+          category: "layover",
+          title: "Radisson Blu Hotel (JED)",
+          location: "Radisson Blu Hotel (JED)",
+          depStn: "JED",
+          arrStn: "JED",
+          startUtc: "2027-01-02T21:10:00Z",
+          endUtc: "2027-01-04T21:10:00Z",
+          pairing: "156-01/02012027/C",
+          notes: "Layover between MH156 and MH157"
+        },
+        {
+          id: "rpt-02",
+          uid: "mh-rpt-mh157-20270104@roster",
+          calendar: "Work",
+          category: "report",
+          title: "Report MH157 (JED)",
+          location: "JED Airport",
+          depStn: "JED",
+          arrStn: "KUL",
+          reportUtc: "2027-01-04T21:10:00Z",
+          depUtc: "2027-01-04T22:10:00Z",
+          pairing: "156-01/02012027/C",
+          aircraft: "333",
+          workType: "OP"
+        },
+        {
+          id: "flt-02",
+          uid: "mh-flt-mh157-20270104@roster",
+          calendar: "Roster",
+          category: "flight",
+          title: "MH157 JED → KUL",
+          location: "JED → KUL",
+          depStn: "JED",
+          arrStn: "KUL",
+          startUtc: "2027-01-04T22:10:00Z",
+          endUtc: "2027-01-05T07:10:00Z",
+          pairing: "156-01/02012027/C",
+          aircraft: "333",
+          workType: "OP",
+          flyingHrs: "09:00",
+          dutyHrs: "10:30"
+        },
+        {
+          id: "rpt-03",
+          uid: "mh-rpt-mh847-20270107@roster",
+          calendar: "Work",
+          category: "report",
+          title: "Report MH847 (KUL)",
+          location: "KUL Airport",
+          depStn: "KUL",
+          arrStn: "UPG",
+          reportUtc: "2027-01-07T20:45:00Z",
+          depUtc: "2027-01-07T22:00:00Z",
+          pairing: "847-51/07012027/C",
+          aircraft: "73H",
+          workType: "OP"
+        },
+        {
+          id: "flt-03",
+          uid: "mh-flt-mh847-20270107@roster",
+          calendar: "Roster",
+          category: "flight",
+          title: "MH847 KUL → UPG",
+          location: "KUL → UPG",
+          depStn: "KUL",
+          arrStn: "UPG",
+          startUtc: "2027-01-07T22:00:00Z",
+          endUtc: "2027-01-08T01:20:00Z",
+          pairing: "847-51/07012027/C",
+          aircraft: "73H",
+          workType: "OP",
+          flyingHrs: "03:20",
+          dutyHrs: "09:30"
+        },
+        {
+          id: "flt-04",
+          uid: "mh-flt-mh846-20270108@roster",
+          calendar: "Roster",
+          category: "flight",
+          title: "MH846 UPG → KUL",
+          location: "UPG → KUL",
+          depStn: "UPG",
+          arrStn: "KUL",
+          startUtc: "2027-01-08T02:20:00Z",
+          endUtc: "2027-01-08T05:45:00Z",
+          pairing: "847-51/07012027/C",
+          aircraft: "73H",
+          workType: "OP",
+          flyingHrs: "03:25"
+        },
+        {
+          id: "rpt-04",
+          uid: "mh-rpt-mh1057-20270111@roster",
+          calendar: "Work",
+          category: "report",
+          title: "Report MH1057 PS (KUL)",
+          location: "KUL Airport",
+          depStn: "KUL",
+          arrStn: "JHB",
+          reportUtc: "2027-01-11T08:30:00Z",
+          depUtc: "2027-01-11T09:45:00Z",
+          pairing: "1057A-01/11012027/C",
+          aircraft: "73H",
+          workType: "PS"
+        },
+        {
+          id: "flt-05",
+          uid: "mh-flt-mh1057-20270111@roster",
+          calendar: "Roster",
+          category: "flight",
+          title: "MH1057 KUL → JHB (PS)",
+          location: "KUL → JHB",
+          depStn: "KUL",
+          arrStn: "JHB",
+          startUtc: "2027-01-11T09:45:00Z",
+          endUtc: "2027-01-11T10:45:00Z",
+          pairing: "1057A-01/11012027/C",
+          aircraft: "73H",
+          workType: "PS",
+          flyingHrs: "00:00",
+          dutyHrs: "02:45",
+          notes: "Positioning sector"
+        },
+        {
+          id: "lay-02",
+          uid: "mh-lay-jhb-20270111@roster",
+          calendar: "Default",
+          category: "layover",
+          title: "Holiday Inn Express & Suites (JHB)",
+          location: "Holiday Inn Express & Suites (JHB)",
+          depStn: "JHB",
+          arrStn: "JHB",
+          startUtc: "2027-01-11T11:15:00Z",
+          endUtc: "2027-01-12T05:10:00Z",
+          pairing: "1057A-01/11012027/C",
+          notes: "Layover between MH1057 and MH154"
+        },
+        {
+          id: "rpt-05",
+          uid: "mh-rpt-mh154-20270112@roster",
+          calendar: "Work",
+          category: "report",
+          title: "Report MH154 (JHB)",
+          location: "JHB Airport",
+          depStn: "JHB",
+          arrStn: "JED",
+          reportUtc: "2027-01-12T05:10:00Z",
+          depUtc: "2027-01-12T06:10:00Z",
+          pairing: "1057A-01/11012027/C",
+          aircraft: "332",
+          workType: "OP"
+        },
+        {
+          id: "flt-06",
+          uid: "mh-flt-mh154-20270112@roster",
+          calendar: "Roster",
+          category: "flight",
+          title: "MH154 JHB → JED",
+          location: "JHB → JED",
+          depStn: "JHB",
+          arrStn: "JED",
+          startUtc: "2027-01-12T06:10:00Z",
+          endUtc: "2027-01-12T16:00:00Z",
+          pairing: "1057A-01/11012027/C",
+          aircraft: "332",
+          workType: "OP",
+          flyingHrs: "09:50",
+          dutyHrs: "11:20"
+        },
+        {
+          id: "lay-03",
+          uid: "mh-lay-jed-20270112@roster",
+          calendar: "Default",
+          category: "layover",
+          title: "Radisson Blu Hotel (JED)",
+          location: "Radisson Blu Hotel (JED)",
+          depStn: "JED",
+          arrStn: "JED",
+          startUtc: "2027-01-12T16:30:00Z",
+          endUtc: "2027-01-14T21:10:00Z",
+          pairing: "1057A-01/11012027/C",
+          notes: "Layover between MH154 and MH157"
+        },
+        {
+          id: "rpt-06",
+          uid: "mh-rpt-mh157-20270114@roster",
+          calendar: "Work",
+          category: "report",
+          title: "Report MH157 (JED)",
+          location: "JED Airport",
+          depStn: "JED",
+          arrStn: "KUL",
+          reportUtc: "2027-01-14T21:10:00Z",
+          depUtc: "2027-01-14T22:10:00Z",
+          pairing: "1057A-01/11012027/C",
+          aircraft: "332",
+          workType: "OP"
+        },
+        {
+          id: "flt-07",
+          uid: "mh-flt-mh157-20270114@roster",
+          calendar: "Roster",
+          category: "flight",
+          title: "MH157 JED → KUL",
+          location: "JED → KUL",
+          depStn: "JED",
+          arrStn: "KUL",
+          startUtc: "2027-01-14T22:10:00Z",
+          endUtc: "2027-01-15T07:10:00Z",
+          pairing: "1057A-01/11012027/C",
+          aircraft: "332",
+          workType: "OP",
+          flyingHrs: "09:00",
+          dutyHrs: "10:30"
+        },
+        {
+          id: "rpt-07",
+          uid: "mh-rpt-mh847-20270119@roster",
+          calendar: "Work",
+          category: "report",
+          title: "Report MH847 (KUL)",
+          location: "KUL Airport",
+          depStn: "KUL",
+          arrStn: "UPG",
+          reportUtc: "2027-01-19T20:45:00Z",
+          depUtc: "2027-01-19T22:00:00Z",
+          pairing: "847-51/19012027/C",
+          aircraft: "73H",
+          workType: "OP"
+        },
+        {
+          id: "flt-08",
+          uid: "mh-flt-mh847-20270119@roster",
+          calendar: "Roster",
+          category: "flight",
+          title: "MH847 KUL → UPG",
+          location: "KUL → UPG",
+          depStn: "KUL",
+          arrStn: "UPG",
+          startUtc: "2027-01-19T22:00:00Z",
+          endUtc: "2027-01-20T01:20:00Z",
+          pairing: "847-51/19012027/C",
+          aircraft: "73H",
+          workType: "OP",
+          flyingHrs: "03:20",
+          dutyHrs: "09:30"
+        },
+        {
+          id: "flt-09",
+          uid: "mh-flt-mh846-20270120@roster",
+          calendar: "Roster",
+          category: "flight",
+          title: "MH846 UPG → KUL",
+          location: "UPG → KUL",
+          depStn: "UPG",
+          arrStn: "KUL",
+          startUtc: "2027-01-20T02:20:00Z",
+          endUtc: "2027-01-20T05:45:00Z",
+          pairing: "847-51/19012027/C",
+          aircraft: "73H",
+          workType: "OP",
+          flyingHrs: "03:25"
+        },
+        {
+          id: "rpt-08",
+          uid: "mh-rpt-mh158-20270124@roster",
+          calendar: "Work",
+          category: "report",
+          title: "Report MH158 (KUL)",
+          location: "KUL Airport",
+          depStn: "KUL",
+          arrStn: "MED",
+          reportUtc: "2027-01-24T06:05:00Z",
+          depUtc: "2027-01-24T07:35:00Z",
+          pairing: "158-01/24012027/C",
+          aircraft: "333",
+          workType: "OP"
+        },
+        {
+          id: "flt-10",
+          uid: "mh-flt-mh158-20270124@roster",
+          calendar: "Roster",
+          category: "flight",
+          title: "MH158 KUL → MED",
+          location: "KUL → MED",
+          depStn: "KUL",
+          arrStn: "MED",
+          startUtc: "2027-01-24T07:35:00Z",
+          endUtc: "2027-01-24T16:50:00Z",
+          pairing: "158-01/24012027/C",
+          aircraft: "333",
+          workType: "OP",
+          flyingHrs: "09:15",
+          dutyHrs: "11:15"
+        },
+        {
+          id: "lay-04",
+          uid: "mh-lay-med-20270124@roster",
+          calendar: "Default",
+          category: "layover",
+          title: "Crowne Plaza Hotel (MED)",
+          location: "Crowne Plaza Hotel (MED)",
+          depStn: "MED",
+          arrStn: "MED",
+          startUtc: "2027-01-24T17:20:00Z",
+          endUtc: "2027-01-26T17:30:00Z",
+          pairing: "158-01/24012027/C",
+          notes: "Layover between MH158 and MH159"
+        },
+        {
+          id: "rpt-09",
+          uid: "mh-rpt-mh159-20270126@roster",
+          calendar: "Work",
+          category: "report",
+          title: "Report MH159 (MED)",
+          location: "MED Airport",
+          depStn: "MED",
+          arrStn: "KUL",
+          reportUtc: "2027-01-26T17:30:00Z",
+          depUtc: "2027-01-26T18:30:00Z",
+          pairing: "158-01/24012027/C",
+          aircraft: "333",
+          workType: "OP"
+        },
+        {
+          id: "flt-11",
+          uid: "mh-flt-mh159-20270126@roster",
+          calendar: "Roster",
+          category: "flight",
+          title: "MH159 MED → KUL",
+          location: "MED → KUL",
+          depStn: "MED",
+          arrStn: "KUL",
+          startUtc: "2027-01-26T18:30:00Z",
+          endUtc: "2027-01-27T03:15:00Z",
+          pairing: "158-01/24012027/C",
+          aircraft: "333",
+          workType: "OP",
+          flyingHrs: "08:45",
+          dutyHrs: "10:15"
+        },
+        {
+          id: "rpt-10",
+          uid: "mh-rpt-mh158-20270130@roster",
+          calendar: "Work",
+          category: "report",
+          title: "Report MH158 (KUL)",
+          location: "KUL Airport",
+          depStn: "KUL",
+          arrStn: "MED",
+          reportUtc: "2027-01-30T06:05:00Z",
+          depUtc: "2027-01-30T07:35:00Z",
+          pairing: "158-01/30012027/C",
+          aircraft: "333",
+          workType: "OP"
+        },
+        {
+          id: "flt-12",
+          uid: "mh-flt-mh158-20270130@roster",
+          calendar: "Roster",
+          category: "flight",
+          title: "MH158 KUL → MED",
+          location: "KUL → MED",
+          depStn: "KUL",
+          arrStn: "MED",
+          startUtc: "2027-01-30T07:35:00Z",
+          endUtc: "2027-01-30T16:50:00Z",
+          pairing: "158-01/30012027/C",
+          aircraft: "333",
+          workType: "OP",
+          flyingHrs: "09:15",
+          dutyHrs: "11:15"
+        },
+        {
+          id: "lay-05",
+          uid: "mh-lay-med-20270130@roster",
+          calendar: "Default",
+          category: "layover",
+          title: "Crowne Plaza Hotel (MED)",
+          location: "Crowne Plaza Hotel (MED)",
+          depStn: "MED",
+          arrStn: "MED",
+          startUtc: "2027-01-30T17:20:00Z",
+          endUtc: "2027-02-01T17:20:00Z",
+          pairing: "158-01/30012027/C",
+          notes: "Layover between MH158 and MH289 (Feb spillover)"
+        },
+        {
+          id: "rpt-11",
+          uid: "mh-rpt-mh289-20270201@roster",
+          calendar: "Work",
+          category: "report",
+          title: "Report MH289 (MED)",
+          location: "MED Airport",
+          depStn: "MED",
+          arrStn: "JHB",
+          reportUtc: "2027-02-01T17:20:00Z",
+          depUtc: "2027-02-01T18:20:00Z",
+          pairing: "158-01/30012027/C",
+          aircraft: "332",
+          workType: "OP"
+        },
+        {
+          id: "flt-13",
+          uid: "mh-flt-mh289-20270201@roster",
+          calendar: "Roster",
+          category: "flight",
+          title: "MH289 MED → JHB",
+          location: "MED → JHB",
+          depStn: "MED",
+          arrStn: "JHB",
+          startUtc: "2027-02-01T18:20:00Z",
+          endUtc: "2027-02-02T03:00:00Z",
+          pairing: "158-01/30012027/C",
+          aircraft: "332",
+          workType: "OP",
+          flyingHrs: "00:00",
+          dutyHrs: "10:10"
+        },
+        {
+          id: "lay-06",
+          uid: "mh-lay-jhb-20270202@roster",
+          calendar: "Default",
+          category: "layover",
+          title: "Holiday Inn Express & Suites (JHB)",
+          location: "Holiday Inn Express & Suites (JHB)",
+          depStn: "JHB",
+          arrStn: "JHB",
+          startUtc: "2027-02-02T03:30:00Z",
+          endUtc: "2027-02-03T01:10:00Z",
+          pairing: "158-01/30012027/C",
+          notes: "Layover between MH289 and MH1038 (Feb spillover)"
+        },
+        {
+          id: "rpt-12",
+          uid: "mh-rpt-mh1038-20270203@roster",
+          calendar: "Work",
+          category: "report",
+          title: "Report MH1038 PS (JHB)",
+          location: "JHB Airport",
+          depStn: "JHB",
+          arrStn: "KUL",
+          reportUtc: "2027-02-03T01:10:00Z",
+          depUtc: "2027-02-03T02:10:00Z",
+          pairing: "158-01/30012027/C",
+          aircraft: "73H",
+          workType: "PS"
+        },
+        {
+          id: "flt-14",
+          uid: "mh-flt-mh1038-20270203@roster",
+          calendar: "Roster",
+          category: "flight",
+          title: "MH1038 JHB → KUL (PS)",
+          location: "JHB → KUL",
+          depStn: "JHB",
+          arrStn: "KUL",
+          startUtc: "2027-02-03T02:10:00Z",
+          endUtc: "2027-02-03T03:15:00Z",
+          pairing: "158-01/30012027/C",
+          aircraft: "73H",
+          workType: "PS",
+          flyingHrs: "00:00",
+          dutyHrs: "02:35",
+          notes: "Positioning sector"
+        }
+      ];
+
+      // Station UTC offsets in minutes (common MH hubs without DST)
+      const STATION_TZ = {
+        KUL: { offsetMin: 480, label: "MYT" },
+        JHB: { offsetMin: 480, label: "MYT" },
+        PEN: { offsetMin: 480, label: "MYT" },
+        BKI: { offsetMin: 480, label: "MYT" },
+        KCH: { offsetMin: 480, label: "MYT" },
+        LGK: { offsetMin: 480, label: "MYT" },
+        UPG: { offsetMin: 480, label: "WITA" },
+        DPS: { offsetMin: 480, label: "WITA" },
+        SIN: { offsetMin: 480, label: "SGT" },
+        HKG: { offsetMin: 480, label: "HKT" },
+        TPE: { offsetMin: 480, label: "CST" },
+        PVG: { offsetMin: 480, label: "CST" },
+        PEK: { offsetMin: 480, label: "CST" },
+        PKX: { offsetMin: 480, label: "CST" },
+        CAN: { offsetMin: 480, label: "CST" },
+        XMN: { offsetMin: 480, label: "CST" },
+        MNL: { offsetMin: 480, label: "PHT" },
+        PER: { offsetMin: 480, label: "AWST" },
+        BKK: { offsetMin: 420, label: "ICT" },
+        CGK: { offsetMin: 420, label: "WIB" },
+        SUB: { offsetMin: 420, label: "WIB" },
+        KNO: { offsetMin: 420, label: "WIB" },
+        SGN: { offsetMin: 420, label: "ICT" },
+        HAN: { offsetMin: 420, label: "ICT" },
+        DAD: { offsetMin: 420, label: "ICT" },
+        PNH: { offsetMin: 420, label: "ICT" },
+        RGN: { offsetMin: 390, label: "MMT" },
+        JED: { offsetMin: 180, label: "AST" },
+        MED: { offsetMin: 180, label: "AST" },
+        RUH: { offsetMin: 180, label: "AST" },
+        DMM: { offsetMin: 180, label: "AST" },
+        DOH: { offsetMin: 180, label: "AST" },
+        IST: { offsetMin: 180, label: "TRT" },
+        DXB: { offsetMin: 240, label: "GST" },
+        AUH: { offsetMin: 240, label: "GST" },
+        NRT: { offsetMin: 540, label: "JST" },
+        HND: { offsetMin: 540, label: "JST" },
+        KIX: { offsetMin: 540, label: "JST" },
+        ICN: { offsetMin: 540, label: "KST" },
+        DEL: { offsetMin: 330, label: "IST" },
+        BOM: { offsetMin: 330, label: "IST" },
+        MAA: { offsetMin: 330, label: "IST" },
+        BLR: { offsetMin: 330, label: "IST" },
+        HYD: { offsetMin: 330, label: "IST" },
+        COK: { offsetMin: 330, label: "IST" },
+        TRV: { offsetMin: 330, label: "IST" },
+        AMD: { offsetMin: 330, label: "IST" },
+        ATQ: { offsetMin: 330, label: "IST" },
+        CMB: { offsetMin: 330, label: "IST" },
+        DAC: { offsetMin: 360, label: "BST" },
+        MLE: { offsetMin: 300, label: "MVT" }
+      };
+
+      const DAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const MONTHS_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      const MONTH_MAP = {
+        jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2,
+        apr: 3, april: 3, may: 4, jun: 5, june: 5, jul: 6, july: 6,
+        aug: 7, august: 7, sep: 8, sept: 8, september: 8, oct: 9, october: 9,
+        nov: 10, november: 10, dec: 11, december: 11
+      };
+
+      function $(id) {
+        return document.getElementById(id);
+      }
+
+      function pad2(n) {
+        return String(n).padStart(2, "0");
+      }
+
+      function escHtml(str) {
+        return String(str == null ? "" : str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function loadInitialLeadHours() {
+        try {
+          const saved = localStorage.getItem(LEAD_STORAGE_KEY);
+          if (saved === "0" || saved === "3" || saved === "4") {
+            return parseInt(saved, 10);
+          }
+        } catch (err) {
+          // Ignore storage restrictions inside sandboxed preview iframes
+        }
+        return 4; // Default: start reporting events 4 hours before actual report time
+      }
+
+      function saveLeadHours(val) {
+        try {
+          localStorage.setItem(LEAD_STORAGE_KEY, String(val));
+        } catch (err) {
+          // Ignore storage restrictions
+        }
+      }
+
+      // Persist the last uploaded roster on-device so the installed PWA works offline
+      function saveRosterState() {
+        try {
+          const payload = {
+            crewName: state.crewName,
+            crewMeta: state.crewMeta,
+            crewHeader: state.crewHeader,
+            periodLabel: state.periodLabel,
+            periodSlug: state.periodSlug,
+            calendarHeading: state.calendarHeading,
+            gridStartUtc: state.gridStartUtc,
+            gridEndUtc: state.gridEndUtc,
+            targetMonthIdx: state.targetMonthIdx,
+            events: state.events
+          };
+          localStorage.setItem(ROSTER_STORAGE_KEY, JSON.stringify(payload));
+        } catch (err) {
+          // Ignore quota or sandbox restrictions
+        }
+      }
+
+      function loadSavedRosterState() {
+        try {
+          const raw = localStorage.getItem(ROSTER_STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (!saved || !Array.isArray(saved.events) || saved.events.length === 0) return;
+
+          state.crewName = saved.crewName || state.crewName;
+          state.crewMeta = saved.crewMeta || state.crewMeta;
+          state.crewHeader = saved.crewHeader || state.crewHeader;
+          state.periodLabel = saved.periodLabel || state.periodLabel;
+          state.periodSlug = saved.periodSlug || state.periodSlug;
+          state.calendarHeading = saved.calendarHeading || state.calendarHeading;
+          state.gridStartUtc = saved.gridStartUtc || state.gridStartUtc;
+          state.gridEndUtc = saved.gridEndUtc || state.gridEndUtc;
+          if (typeof saved.targetMonthIdx === "number") {
+            state.targetMonthIdx = saved.targetMonthIdx;
+          }
+          state.events = saved.events;
+        } catch (err) {
+          // Fall back cleanly to built-in BASE_EVENTS
+        }
+      }
+
+      const state = {
+        view: "calendar",
+        reportLeadHours: loadInitialLeadHours(),
+        crewName: "WAN ELLYAS BIN WAN ABDULLAH",
+        crewMeta: "2357971 • KUL • FS",
+        crewHeader: CREW_HEADER,
+        periodLabel: "Jan 2027",
+        periodSlug: "Jan2027",
+        calendarHeading: "January 2027 (+ Feb 1–3)",
+        gridStartUtc: "2026-12-28T00:00:00Z",
+        gridEndUtc: "2027-02-07T00:00:00Z",
+        targetMonthIdx: 0,
+        events: BASE_EVENTS
+      };
+
+      function getStationTz(code) {
+        return STATION_TZ[String(code || "").toUpperCase()] || { offsetMin: 480, label: "MYT" };
+      }
+
+      function formatWithOffset(isoUtc, offsetMin) {
+        const ms = new Date(isoUtc).getTime() + offsetMin * 60000;
+        const d = new Date(ms);
+        const year = d.getUTCFullYear();
+        const monthIdx = d.getUTCMonth();
+        const day = d.getUTCDate();
+        const hh = pad2(d.getUTCHours());
+        const mm = pad2(d.getUTCMinutes());
+        const dow = DAYS_SHORT[d.getUTCDay()];
+        return {
+          year: year,
+          monthIdx: monthIdx,
+          day: day,
+          dateKey: year + "-" + pad2(monthIdx + 1) + "-" + pad2(day),
+          time: hh + ":" + mm,
+          dateLabel: dow + ", " + pad2(day) + " " + MONTHS_SHORT[monthIdx],
+          dateTime: pad2(day) + " " + MONTHS_SHORT[monthIdx] + " " + hh + ":" + mm
+        };
+      }
+
+      function getTodayMytKey() {
+        return formatWithOffset(new Date().toISOString(), 480).dateKey;
+      }
+
+      // Date-key helpers (YYYY-MM-DD) for all-day hotel spans
+      function addDaysToDateKey(dateKey, deltaDays) {
+        const parts = String(dateKey || "").split("-").map(Number);
+        const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + deltaDays));
+        return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate());
+      }
+
+      function formatDateKeyLabel(dateKey) {
+        const parts = String(dateKey || "").split("-").map(Number);
+        const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+        return DAYS_SHORT[d.getUTCDay()] + ", " + pad2(d.getUTCDate()) + " " + MONTHS_SHORT[d.getUTCMonth()];
+      }
+
+      function formatDateKeyShort(dateKey) {
+        const parts = String(dateKey || "").split("-").map(Number);
+        return pad2(parts[2]) + " " + MONTHS_SHORT[parts[1] - 1];
+      }
+
+      function dateKeyToIcsDate(dateKey) {
+        return String(dateKey || "").replace(/-/g, "");
+      }
+
+      function dateKeyToCsvDate(dateKey) {
+        const parts = String(dateKey || "").split("-");
+        return parts[1] + "/" + parts[2] + "/" + parts[0];
+      }
+
+      function getLeadFileSuffix() {
+        if (state.reportLeadHours === 3) return "_Rpt-3h";
+        if (state.reportLeadHours === 4) return "_Rpt-4h";
+        return "_RptExact";
+      }
+
+      // Compute active events with the selected reporting start lead time applied (4h / 3h / Exact)
+      // and convert hotel layovers into all-day events from check-in day through check-out day (local station date).
+      function getActiveEvents() {
+        const lead = state.reportLeadHours;
+        return state.events
+          .map(function (ev) {
+            if (ev.category === "layover") {
+              const depTz = getStationTz(ev.depStn);
+              const arrTz = getStationTz(ev.arrStn || ev.depStn);
+              const checkInLocal = formatWithOffset(ev.startUtc, depTz.offsetMin);
+              const checkOutLocal = formatWithOffset(ev.endUtc, arrTz.offsetMin);
+              const startDateKey = checkInLocal.dateKey;
+              const endDateKey = checkOutLocal.dateKey >= startDateKey ? checkOutLocal.dateKey : startDateKey;
+              // RFC 5545 & Google Calendar CSV both treat all-day end dates as exclusive (+1 day)
+              const exclusiveEndDateKey = addDaysToDateKey(endDateKey, 1);
+
+              return Object.assign({}, ev, {
+                leadHours: 0,
+                isAllDay: true,
+                allDayStartDate: startDateKey,
+                allDayEndDate: endDateKey,
+                allDayExclusiveEndDate: exclusiveEndDateKey,
+                sortKey: startDateKey + "T00:00:00",
+                gridTitle: ev.title
+              });
+            }
+
+            if (ev.category !== "report") {
+              const s = formatWithOffset(ev.startUtc, 480);
+              return Object.assign({}, ev, {
+                leadHours: 0,
+                isAllDay: false,
+                sortKey: s.dateKey + "T" + s.time + ":00",
+                gridTitle: ev.title
+              });
+            }
+
+            const rptMs = new Date(ev.reportUtc).getTime();
+            const startMs = lead > 0 ? rptMs - lead * 3600000 : rptMs;
+            const endMs = lead > 0 ? rptMs : rptMs + 30 * 60000; // 30-min block when Exact
+            const startUtc = new Date(startMs).toISOString().replace(".000Z", "Z");
+            const endUtc = new Date(endMs).toISOString().replace(".000Z", "Z");
+            const suffix = lead > 0 ? " (-" + lead + "h)" : "";
+            const s = formatWithOffset(startUtc, 480);
+
+            return Object.assign({}, ev, {
+              leadHours: lead,
+              isAllDay: false,
+              startUtc: startUtc,
+              endUtc: endUtc,
+              sortKey: s.dateKey + "T" + s.time + ":00",
+              title: ev.title + suffix,
+              gridTitle: ev.title
+            });
+          })
+          .sort(function (a, b) {
+            if (a.sortKey !== b.sortKey) return a.sortKey < b.sortKey ? -1 : 1;
+            const rank = { layover: 0, report: 1, flight: 2 };
+            return (rank[a.category] || 9) - (rank[b.category] || 9);
+          });
+      }
+
+      function getPillClasses(ev) {
+        if (ev.category === "flight") {
+          return "bg-mh-olive text-white border border-mh-oliveDeep";
+        }
+        if (ev.category === "report") {
+          return "bg-mh-sageSoft text-mh-ink border border-mh-sageBorder";
+        }
+        return "bg-mh-peachWash text-mh-terracottaText border border-mh-peachBorder";
+      }
+
+      function getBadgeClasses(ev) {
+        if (ev.category === "flight") {
+          return "bg-mh-olive text-white border border-mh-oliveDeep";
+        }
+        if (ev.category === "report") {
+          return "bg-mh-sageSoft text-mh-oliveDeep border border-mh-sageBorder";
+        }
+        return "bg-mh-peachWash text-mh-terracottaText border border-mh-peachBorder";
+      }
+
+      function formatLocalSummary(ev) {
+        const depTz = getStationTz(ev.depStn);
+        const arrTz = getStationTz(ev.arrStn || ev.depStn);
+        const s = formatWithOffset(ev.startUtc, depTz.offsetMin);
+        const e = formatWithOffset(ev.endUtc, arrTz.offsetMin);
+
+        if (ev.isAllDay) {
+          return "In " + s.dateTime + " → Out " + e.dateTime + " " + depTz.label;
+        }
+        if (depTz.offsetMin === 480 && arrTz.offsetMin === 480) {
+          return "— (MYT)";
+        }
+        if (ev.category === "flight") {
+          return s.time + " " + depTz.label + " → " + e.time + " " + arrTz.label;
+        }
+        if (ev.category === "report") {
+          const rptLocal = formatWithOffset(ev.reportUtc, depTz.offsetMin);
+          if (ev.leadHours > 0) {
+            return s.dateTime + " → " + rptLocal.time + " " + depTz.label;
+          }
+          return rptLocal.dateTime + " " + depTz.label;
+        }
+        return s.dateTime + " → " + e.dateTime + " " + depTz.label;
+      }
+
+      function formatDuration(startUtc, endUtc) {
+        const mins = Math.round((new Date(endUtc).getTime() - new Date(startUtc).getTime()) / 60000);
+        if (mins <= 0) return "";
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        return h + "h " + pad2(m) + "m";
+      }
+
+      // Concise MYT time label displayed inside each calendar grid pill
+      function formatPillTime(ev) {
+        const s = formatWithOffset(ev.startUtc, 480);
+        const e = formatWithOffset(ev.endUtc, 480);
+        if (s.dateKey === e.dateKey) {
+          return s.time + "–" + e.time;
+        }
+        const dayDiff = Math.round(
+          (Date.UTC(e.year, e.monthIdx, e.day) - Date.UTC(s.year, s.monthIdx, s.day)) / 86400000
+        );
+        if (dayDiff === 1 && ev.category !== "layover") {
+          return s.time + "–" + e.time + "+1";
+        }
+        return s.time + " → " + pad2(e.day) + " " + MONTHS_SHORT[e.monthIdx] + " " + e.time;
+      }
+
+      function buildDescription(ev) {
+        const parts = [
+          "Crew: " + state.crewHeader,
+          "Calendar: " + (ev.calendar === "Default" ? "Default Calendar" : ev.calendar)
+        ];
+        if (ev.pairing) parts.push("Pairing: " + ev.pairing);
+        if (ev.isAllDay) {
+          const depTz = getStationTz(ev.depStn);
+          const arrTz = getStationTz(ev.arrStn || ev.depStn);
+          const inLocal = formatWithOffset(ev.startUtc, depTz.offsetMin);
+          const outLocal = formatWithOffset(ev.endUtc, arrTz.offsetMin);
+          const inMyt = formatWithOffset(ev.startUtc, 480);
+          const outMyt = formatWithOffset(ev.endUtc, 480);
+          const dur = formatDuration(ev.startUtc, ev.endUtc);
+          parts.push(
+            "All-Day Stay: " + formatDateKeyShort(ev.allDayStartDate) +
+            " – " + formatDateKeyShort(ev.allDayEndDate) + " (" + depTz.label + " local)"
+          );
+          parts.push(
+            "Check-in: " + inLocal.dateTime + " " + depTz.label +
+            (depTz.offsetMin !== 480 ? " (" + inMyt.dateTime + " MYT)" : "")
+          );
+          parts.push(
+            "Check-out: " + outLocal.dateTime + " " + arrTz.label +
+            (arrTz.offsetMin !== 480 ? " (" + outMyt.dateTime + " MYT)" : "")
+          );
+          if (dur) parts.push("Duration: " + dur);
+          if (ev.notes) parts.push("Notes: " + ev.notes);
+          return parts.join("\n");
+        }
+        if (ev.aircraft) parts.push("Aircraft: " + ev.aircraft);
+        if (ev.workType) parts.push("Work Type: " + (ev.workType === "PS" ? "Positioning (PS)" : "Operating (OP)"));
+        if (ev.flyingHrs) parts.push("Flying Hrs: " + ev.flyingHrs);
+        if (ev.dutyHrs) parts.push("Duty Hrs: " + ev.dutyHrs);
+
+        if (ev.category === "report") {
+          const rptMyt = formatWithOffset(ev.reportUtc, 480);
+          const depMyt = formatWithOffset(ev.depUtc, 480);
+          const depTz = getStationTz(ev.depStn);
+          const rptLocal = formatWithOffset(ev.reportUtc, depTz.offsetMin);
+          parts.push(
+            "Actual Report: " + rptMyt.dateTime + " MYT" +
+            (depTz.offsetMin !== 480 ? " (" + rptLocal.dateTime + " " + depTz.label + ")" : "")
+          );
+          if (ev.leadHours > 0) {
+            parts.push("Calendar Block: Starts " + ev.leadHours + "h before report");
+          }
+          parts.push("Departure: " + depMyt.dateTime + " MYT");
+        } else {
+          const dur = formatDuration(ev.startUtc, ev.endUtc);
+          if (dur) parts.push("Duration: " + dur);
+        }
+
+        const localNote = formatLocalSummary(ev);
+        if (localNote && localNote.indexOf("—") !== 0) {
+          parts.push("Local Time: " + localNote);
+        }
+        if (ev.notes) parts.push("Notes: " + ev.notes);
+        return parts.join("\n");
+      }
+
+      // ------------------------------------------------------------------
+      // UI RENDERING (Header, Tiles, Lead-Time Bar, Grid, Table)
+      // ------------------------------------------------------------------
+      function formatCalendarHeadingHtml(heading) {
+        const m = String(heading || "").match(/^([A-Za-z]+)\s+(\d{4})(.*)$/);
+        if (!m) return escHtml(heading);
+        const note = m[3]
+          ? '<span class="text-mh-muted text-xs sm:text-sm font-semibold normal-case tracking-normal ml-2">' + escHtml(m[3].trim()) + '</span>'
+          : "";
+        return (
+          '<span>' + escHtml(m[1].toUpperCase()) + '</span>' +
+          '<span class="text-[#A5A99D] font-normal ml-1.5">' + escHtml(m[2]) + '</span>' +
+          note
+        );
+      }
+
+      function updateHeader() {
+        $("headerTitle").textContent = "Crew Roster — " + state.periodLabel;
+        $("headerMeta").textContent = state.crewMeta || "Crew";
+        $("headerCrewName").textContent = state.crewName;
+        $("calendarTitle").innerHTML = formatCalendarHeadingHtml(state.calendarHeading);
+        const baseMatch = String(state.crewMeta || "").match(/\b([A-Z]{3})\b/);
+        const baseCode = baseMatch ? baseMatch[1] : "KUL";
+        const baseLine = $("calendarBaseLine");
+        if (baseLine) {
+          baseLine.textContent = "BASE: " + baseCode + " • MYT (UTC+8)";
+        }
+      }
+
+      function updateViewTabs() {
+        const isCal = state.view === "calendar";
+        const btnCal = $("btnViewCalendar");
+        const btnTbl = $("btnViewTable");
+
+        btnCal.setAttribute("aria-selected", String(isCal));
+        btnTbl.setAttribute("aria-selected", String(!isCal));
+
+        if (isCal) {
+          btnCal.className = "px-3 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold bg-mh-peachLight text-mh-ink shadow-sm transition cursor-pointer";
+          btnTbl.className = "px-3 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold text-white/85 hover:text-white transition cursor-pointer";
+          $("calendarSection").classList.remove("hidden");
+          $("tableSection").classList.add("hidden");
+        } else {
+          btnTbl.className = "px-3 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold bg-mh-peachLight text-mh-ink shadow-sm transition cursor-pointer";
+          btnCal.className = "px-3 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold text-white/85 hover:text-white transition cursor-pointer";
+          $("tableSection").classList.remove("hidden");
+          $("calendarSection").classList.add("hidden");
+        }
+      }
+
+      function updateSummaryTiles(events) {
+        let flights = 0;
+        let reports = 0;
+        let hotels = 0;
+        events.forEach(function (ev) {
+          if (ev.category === "flight") flights++;
+          else if (ev.category === "report") reports++;
+          else if (ev.category === "layover") hotels++;
+        });
+
+        $("tileFlightsCount").textContent = String(flights);
+        $("tileReportsCount").textContent = String(reports);
+        $("tileHotelsCount").textContent = String(hotels);
+        $("tileReportSub").textContent = state.reportLeadHours > 0
+          ? "Work • -" + state.reportLeadHours + "h"
+          : "Work • Exact";
+        $("tableTitle").textContent = "All Scheduled Events (" + events.length + ")";
+      }
+
+      function updateLeadButtons(events) {
+        const map = [
+          { id: "btnLead3", val: 3 },
+          { id: "btnLead4", val: 4 },
+          { id: "btnLead0", val: 0 }
+        ];
+        map.forEach(function (item) {
+          const btn = $(item.id);
+          if (!btn) return;
+          if (state.reportLeadHours === item.val) {
+            btn.className = "px-2.5 py-1 rounded-full text-xs font-bold bg-mh-olive text-white shadow-sm transition cursor-pointer";
+          } else {
+            btn.className = "px-2.5 py-1 rounded-full text-xs font-semibold text-mh-ink/80 hover:text-mh-ink transition cursor-pointer";
+          }
+        });
+
+        const firstRpt = events.find(function (e) { return e.category === "report"; });
+        const hint = $("leadPreviewHint");
+        if (!hint) return;
+        if (firstRpt) {
+          const rptMyt = formatWithOffset(firstRpt.reportUtc, 480).time;
+          const startMyt = formatWithOffset(firstRpt.startUtc, 480).time;
+          const endMyt = formatWithOffset(firstRpt.endUtc, 480).time;
+          const flightTag = firstRpt.gridTitle.replace(/^Report\s+/i, "").split(" ")[0];
+          if (state.reportLeadHours > 0) {
+            hint.textContent = "e.g. " + flightTag + " report " + rptMyt + " MYT → " + startMyt + " – " + endMyt;
+          } else {
+            hint.textContent = "e.g. " + flightTag + " report " + rptMyt + " MYT → " + startMyt + " – " + endMyt + " (30m)";
+          }
+        } else {
+          hint.textContent = "No reporting blocks loaded";
+        }
+      }
+
+      function renderCalendarGrid(events) {
+        const grid = $("calendarGrid");
+        if (!grid) return;
+
+        // Bucket timed events by MYT start date; span all-day hotel stays across check-in through check-out
+        const byDate = {};
+        events.forEach(function (ev) {
+          if (ev.isAllDay) {
+            let cur = ev.allDayStartDate;
+            let guard = 0;
+            while (cur <= ev.allDayEndDate && guard < 62) {
+              if (!byDate[cur]) byDate[cur] = [];
+              byDate[cur].push(ev);
+              cur = addDaysToDateKey(cur, 1);
+              guard++;
+            }
+          } else {
+            const key = formatWithOffset(ev.startUtc, 480).dateKey;
+            if (!byDate[key]) byDate[key] = [];
+            byDate[key].push(ev);
+          }
+        });
+
+        const startMs = new Date(state.gridStartUtc).getTime();
+        const endMs = new Date(state.gridEndUtc).getTime();
+        const todayKey = getTodayMytKey();
+        const html = [];
+
+        for (let ms = startMs; ms <= endMs; ms += 86400000) {
+          const d = new Date(ms);
+          const y = d.getUTCFullYear();
+          const m = d.getUTCMonth();
+          const day = d.getUTCDate();
+          const dowIdx = d.getUTCDay();
+          const dow = DAYS_SHORT[dowIdx];
+          const isWeekend = dowIdx === 0 || dowIdx === 6;
+          const key = y + "-" + pad2(m + 1) + "-" + pad2(day);
+          // Show all-day hotel banners at the top of each day cell, just like Google Calendar
+          const list = (byDate[key] || []).slice().sort(function (a, b) {
+            if (a.isAllDay && !b.isAllDay) return -1;
+            if (!a.isAllDay && b.isAllDay) return 1;
+            return a.sortKey < b.sortKey ? -1 : (a.sortKey > b.sortKey ? 1 : 0);
+          });
+          const isTargetMonth = m === state.targetMonthIdx;
+          const isToday = key === todayKey;
+          const showMonthLabel = day === 1 || ms === startMs;
+
+          const hasFlight = list.some(function (ev) { return ev.category === "flight"; });
+          const hasReport = list.some(function (ev) { return ev.category === "report"; });
+          const hasHotel = list.some(function (ev) { return ev.category === "layover"; });
+
+          // Match MH Roster rounded day-card tints
+          let cellSurface = isTargetMonth
+            ? "bg-white border border-[#E5E2DC]"
+            : "bg-[#FAF8F5] border border-[#EEEAE3]";
+          if (hasFlight) {
+            cellSurface = "bg-[#EFF2EC] border border-[#BFC6B6]";
+          } else if (hasHotel && !hasReport) {
+            cellSurface = "bg-[#FEF7F1] border border-[#E4C2B1]";
+          } else if (hasReport) {
+            cellSurface = "bg-[#F5F7F2] border border-[#CCD2C3]";
+          }
+
+          // On phones/narrow viewports, hide empty days so scrolling stays compact
+          const visibilityCls = list.length > 0 ? "flex" : "hidden md:flex";
+          const todayCls = isToday ? "ring-2 ring-inset ring-mh-terracotta" : "";
+          const dayLabel = showMonthLabel
+            ? MONTHS_SHORT[m] + " " + day
+            : String(day);
+          const dateNumCls = !isTargetMonth
+            ? "text-[#A8ACA0]"
+            : (isWeekend ? "text-[#B5785E]" : "text-mh-oliveDeep");
+
+          html.push(
+            '<div class="' + visibilityCls + ' flex-col gap-1.5 min-h-[108px] md:min-h-[124px] p-2 rounded-lg ' + cellSurface + ' ' + todayCls + '">'
+          );
+          html.push('<div class="flex items-center justify-between gap-1">');
+          html.push(
+            '<span class="text-xs font-bold tabular-nums ' + dateNumCls + '">' +
+            '<span class="md:hidden font-semibold mr-1">' + dow + '</span>' +
+            escHtml(dayLabel) +
+            '</span>'
+          );
+          if (isToday) {
+            html.push('<span class="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-mh-terracotta/20 text-mh-terracottaText">Today</span>');
+          }
+          html.push('</div>');
+
+          if (list.length > 0) {
+            html.push('<div class="flex flex-col gap-1">');
+            list.forEach(function (ev) {
+              let pillTimeText;
+              let tooltip;
+              if (ev.isAllDay) {
+                let awayTag = "AWAY";
+                if (ev.allDayStartDate === ev.allDayEndDate) {
+                  pillTimeText = "All day";
+                } else if (key === ev.allDayStartDate) {
+                  pillTimeText = "All day • In";
+                  awayTag = "CHECK-IN";
+                } else if (key === ev.allDayEndDate) {
+                  pillTimeText = "All day • Out";
+                  awayTag = "CHECK-OUT";
+                } else {
+                  pillTimeText = "All day • Stay";
+                  awayTag = "AWAY";
+                }
+                const depTz = getStationTz(ev.depStn);
+                tooltip = [
+                  ev.title,
+                  "All-day stay: " + formatDateKeyShort(ev.allDayStartDate) + " – " + formatDateKeyShort(ev.allDayEndDate) + " (" + depTz.label + ")",
+                  formatLocalSummary(ev),
+                  "Calendar: Default Calendar"
+                ].filter(Boolean).join("\n");
+
+                html.push(
+                  '<div title="' + escHtml(tooltip) + '" class="rounded-md px-1.5 py-1 text-[10.5px] leading-snug ' + getPillClasses(ev) + '">' +
+                    '<div class="flex items-center justify-between gap-1">' +
+                      '<span class="font-bold tabular-nums opacity-90 truncate">' + escHtml(pillTimeText) + '</span>' +
+                      '<span class="text-[8.5px] font-extrabold tracking-wider px-1 py-px rounded border border-mh-peachBorder bg-white/80 text-mh-terracottaText shrink-0">' + awayTag + '</span>' +
+                    '</div>' +
+                    '<div class="font-semibold break-words mt-0.5">' + escHtml(ev.gridTitle || ev.title) + '</div>' +
+                  '</div>'
+                );
+              } else {
+                pillTimeText = formatPillTime(ev);
+                tooltip = [
+                  ev.title,
+                  formatWithOffset(ev.startUtc, 480).dateTime + " → " + formatWithOffset(ev.endUtc, 480).dateTime + " MYT",
+                  "Calendar: " + (ev.calendar === "Default" ? "Default Calendar" : ev.calendar),
+                  ev.location || ""
+                ].filter(Boolean).join("\n");
+
+                html.push(
+                  '<div title="' + escHtml(tooltip) + '" class="rounded-md px-1.5 py-1 text-[10.5px] leading-snug ' + getPillClasses(ev) + '">' +
+                    '<div class="font-bold tabular-nums opacity-90 truncate">' + escHtml(pillTimeText) + '</div>' +
+                    '<div class="font-semibold break-words">' + escHtml(ev.gridTitle || ev.title) + '</div>' +
+                  '</div>'
+                );
+              }
+            });
+            html.push('</div>');
+          }
+
+          html.push('</div>');
+        }
+
+        grid.innerHTML = html.join("");
+      }
+
+      function renderTable(events) {
+        const tbody = $("eventTableBody");
+        if (!tbody) return;
+
+        if (events.length === 0) {
+          tbody.innerHTML =
+            '<tr><td colspan="6" class="px-4 py-8 text-center text-sm font-semibold text-mh-muted">No events found.</td></tr>';
+          return;
+        }
+
+        const rows = events.map(function (ev) {
+          const calLabel = ev.calendar === "Default" ? "Default" : ev.calendar;
+          let startText;
+          let endText;
+          if (ev.isAllDay) {
+            startText = formatDateKeyLabel(ev.allDayStartDate) + " • All day";
+            endText = formatDateKeyLabel(ev.allDayEndDate) + " • All day";
+          } else {
+            const s = formatWithOffset(ev.startUtc, 480);
+            const e = formatWithOffset(ev.endUtc, 480);
+            startText = s.dateLabel + " • " + s.time;
+            endText = e.dateLabel + " • " + e.time;
+          }
+
+          return (
+            '<tr class="bg-white even:bg-[#F6F7F3] hover:bg-mh-peachWash transition">' +
+              '<td class="px-3.5 py-2.5 whitespace-nowrap">' +
+                '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ' + getBadgeClasses(ev) + '">' +
+                  escHtml(calLabel) +
+                '</span>' +
+              '</td>' +
+              '<td class="px-3.5 py-2.5 font-semibold text-mh-ink">' + escHtml(ev.title) + '</td>' +
+              '<td class="px-3.5 py-2.5 tabular-nums whitespace-nowrap text-mh-ink/90">' + escHtml(startText) + '</td>' +
+              '<td class="px-3.5 py-2.5 tabular-nums whitespace-nowrap text-mh-ink/90">' + escHtml(endText) + '</td>' +
+              '<td class="px-3.5 py-2.5 tabular-nums whitespace-nowrap text-mh-muted">' + escHtml(formatLocalSummary(ev)) + '</td>' +
+              '<td class="px-3.5 py-2.5 text-mh-muted">' + escHtml(ev.location || "—") + '</td>' +
+            '</tr>'
+          );
+        });
+
+        tbody.innerHTML = rows.join("");
+      }
+
+      function renderAll() {
+        const events = getActiveEvents();
+        updateHeader();
+        updateViewTabs();
+        updateSummaryTiles(events);
+        updateLeadButtons(events);
+        renderCalendarGrid(events);
+        renderTable(events);
+      }
+
+      function setReportLead(hours) {
+        state.reportLeadHours = hours;
+        saveLeadHours(hours);
+        renderAll();
+        showToast(
+          hours > 0
+            ? "Reporting events now start " + hours + "h before report time"
+            : "Reporting events set to exact report time (30m block)"
+        );
+      }
+
+      // ------------------------------------------------------------------
+      // EXPORT BUILDERS (.ics, .csv)
+      // ------------------------------------------------------------------
+      function toIcsUtc(isoUtc) {
+        const d = new Date(isoUtc);
+        return (
+          d.getUTCFullYear() +
+          pad2(d.getUTCMonth() + 1) +
+          pad2(d.getUTCDate()) +
+          "T" +
+          pad2(d.getUTCHours()) +
+          pad2(d.getUTCMinutes()) +
+          pad2(d.getUTCSeconds()) +
+          "Z"
+        );
+      }
+
+      function icsEscape(str) {
+        return String(str == null ? "" : str)
+          .replace(/\\/g, "\\\\")
+          .replace(/;/g, "\\;")
+          .replace(/,/g, "\\,")
+          .replace(/\r?\n/g, "\\n");
+      }
+
+      // RFC 5545 line folding at 75 UTF-8 octets
+      function foldIcsLine(line) {
+        const encoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
+        if (!encoder || encoder.encode(line).length <= 75) return line;
+
+        const out = [];
+        let chunk = "";
+        let bytes = 0;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          const chBytes = encoder.encode(ch).length;
+          const limit = out.length === 0 ? 75 : 74;
+          if (bytes + chBytes > limit && chunk.length > 0) {
+            out.push(chunk);
+            chunk = ch;
+            bytes = chBytes;
+          } else {
+            chunk += ch;
+            bytes += chBytes;
+          }
+        }
+        if (chunk.length > 0) out.push(chunk);
+        return out.join("\r\n ");
+      }
+
+      function generateMergedIcs() {
+        const events = getActiveEvents();
+        const stamp = toIcsUtc(new Date().toISOString());
+        const calTitle = "Crew Roster " + state.periodLabel + " - " + state.crewName;
+        const lines = [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          "PRODID:-//MH Crew Roster Importer//EN",
+          "CALSCALE:GREGORIAN",
+          "METHOD:PUBLISH",
+          "X-WR-CALNAME:" + icsEscape(calTitle),
+          "X-WR-TIMEZONE:Asia/Kuala_Lumpur"
+        ];
+
+        events.forEach(function (ev) {
+          lines.push("BEGIN:VEVENT");
+          lines.push("UID:" + ev.uid);
+          lines.push("DTSTAMP:" + stamp);
+          if (ev.isAllDay) {
+            // VALUE=DATE uses exclusive DTEND (+1 day) so check-in through check-out days are all highlighted
+            lines.push("DTSTART;VALUE=DATE:" + dateKeyToIcsDate(ev.allDayStartDate));
+            lines.push("DTEND;VALUE=DATE:" + dateKeyToIcsDate(ev.allDayExclusiveEndDate));
+            lines.push("TRANSP:TRANSPARENT");
+          } else {
+            lines.push("DTSTART:" + toIcsUtc(ev.startUtc));
+            lines.push("DTEND:" + toIcsUtc(ev.endUtc));
+          }
+          lines.push("SUMMARY:" + icsEscape(ev.title));
+          if (ev.location) lines.push("LOCATION:" + icsEscape(ev.location));
+          lines.push("CATEGORIES:" + icsEscape(ev.calendar));
+          lines.push("DESCRIPTION:" + icsEscape(buildDescription(ev)));
+          lines.push("STATUS:CONFIRMED");
+          lines.push("END:VEVENT");
+        });
+
+        lines.push("END:VCALENDAR");
+        return lines.map(foldIcsLine).join("\r\n") + "\r\n";
+      }
+
+      function csvCell(val) {
+        const s = String(val == null ? "" : val).replace(/"/g, '""');
+        return '"' + s + '"';
+      }
+
+      function generateMergedCsv() {
+        const events = getActiveEvents();
+        const rows = [
+          ["Calendar", "Subject", "Start Date", "Start Time", "End Date", "End Time", "All Day Event", "Location", "Description", "Start UTC", "End UTC"]
+            .map(csvCell).join(",")
+        ];
+
+        events.forEach(function (ev) {
+          if (ev.isAllDay) {
+            // Google Calendar CSV expects MM/DD/YYYY with exclusive end date (+1 day) for all-day stays
+            rows.push([
+              ev.calendar,
+              ev.title,
+              dateKeyToCsvDate(ev.allDayStartDate),
+              "",
+              dateKeyToCsvDate(ev.allDayExclusiveEndDate),
+              "",
+              "True",
+              ev.location || "",
+              buildDescription(ev).replace(/\n/g, " | "),
+              ev.startUtc,
+              ev.endUtc
+            ].map(csvCell).join(","));
+          } else {
+            const s = formatWithOffset(ev.startUtc, 480);
+            const e = formatWithOffset(ev.endUtc, 480);
+            const sDate = pad2(s.monthIdx + 1) + "/" + pad2(s.day) + "/" + s.year;
+            const eDate = pad2(e.monthIdx + 1) + "/" + pad2(e.day) + "/" + e.year;
+            rows.push([
+              ev.calendar,
+              ev.title,
+              sDate,
+              s.time,
+              eDate,
+              e.time,
+              "False",
+              ev.location || "",
+              buildDescription(ev).replace(/\n/g, " | "),
+              ev.startUtc,
+              ev.endUtc
+            ].map(csvCell).join(","));
+          }
+        });
+
+        return "\uFEFF" + rows.join("\r\n") + "\r\n";
+      }
+
+      // Generate a standalone Google Apps Script that syncs across Roster, Work & Default calendars
+      // Hotels are written as all-day events (check-in day through check-out day, exclusive +1 day end).
+      function generateAppsScript() {
+        const events = getActiveEvents();
+        const payload = events.map(function (ev) {
+          if (ev.isAllDay) {
+            return {
+              uid: ev.uid,
+              calendar: ev.calendar,
+              title: ev.title,
+              allDay: true,
+              startDate: ev.allDayStartDate,
+              endDate: ev.allDayExclusiveEndDate,
+              location: ev.location || "",
+              description: buildDescription(ev)
+            };
+          }
+          return {
+            uid: ev.uid,
+            calendar: ev.calendar,
+            title: ev.title,
+            allDay: false,
+            startUtc: ev.startUtc,
+            endUtc: ev.endUtc,
+            location: ev.location || "",
+            description: buildDescription(ev)
+          };
+        });
+
+        const leadNote = state.reportLeadHours > 0
+          ? "Reporting events start " + state.reportLeadHours + "h before actual report time."
+          : "Reporting events use exact report time (30-min block).";
+
+        const lines = [
+          "/**",
+          " * MH Crew Roster — Google Calendar Auto-Sync",
+          " * Period: " + state.periodLabel,
+          " * Crew: " + state.crewHeader,
+          " * Routing: Flights -> Roster | Reporting -> Work | Hotels (All day) -> Default",
+          " * " + leadNote,
+          " *",
+          " * Tip: Check Project Settings -> Time zone is set to Asia/Kuala_Lumpur.",
+          " * Run syncRosterToCalendar() — safe to re-run (updates existing events by [RosterUID]).",
+          " */",
+          "",
+          "const DEFAULT_TIMEZONE = \"Asia/Kuala_Lumpur\";",
+          "const CALENDAR_COLORS = {",
+          "  Roster: \"#686D5A\",",
+          "  Work: \"#C48E76\"",
+          "};",
+          "",
+          "const EVENTS = " + JSON.stringify(payload, null, 2) + ";",
+          "",
+          "function getOrCreateCalendar_(name) {",
+          "  if (name === \"Default\") {",
+          "    return CalendarApp.getDefaultCalendar();",
+          "  }",
+          "  const target = String(name).trim().toLowerCase();",
+          "  const all = CalendarApp.getAllCalendars();",
+          "  for (let i = 0; i < all.length; i++) {",
+          "    if (all[i].getName().trim().toLowerCase() === target) {",
+          "      return all[i];",
+          "    }",
+          "  }",
+          "  const created = CalendarApp.createCalendar(name, { timeZone: DEFAULT_TIMEZONE });",
+          "  if (CALENDAR_COLORS[name]) {",
+          "    try {",
+          "      created.setColor(CALENDAR_COLORS[name]);",
+          "    } catch (err) {",
+          "      Logger.log(\"Color skipped for \" + name + \": \" + err);",
+          "    }",
+          "  }",
+          "  return created;",
+          "}",
+          "",
+          "function parseAllDayDate_(dateStr) {",
+          "  const parts = String(dateStr).split(\"-\");",
+          "  return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));",
+          "}",
+          "",
+          "function syncRosterToCalendar() {",
+          "  const groups = {};",
+          "  EVENTS.forEach(function (ev) {",
+          "    if (!groups[ev.calendar]) groups[ev.calendar] = [];",
+          "    groups[ev.calendar].push(ev);",
+          "  });",
+          "",
+          "  const summary = [];",
+          "  const calNames = Object.keys(groups);",
+          "",
+          "  calNames.forEach(function (calName) {",
+          "    const cal = getOrCreateCalendar_(calName);",
+          "    const calEvents = groups[calName];",
+          "",
+          "    let minMs = Infinity;",
+          "    let maxMs = -Infinity;",
+          "    calEvents.forEach(function (ev) {",
+          "      const sMs = ev.allDay ? parseAllDayDate_(ev.startDate).getTime() : new Date(ev.startUtc).getTime();",
+          "      const eMs = ev.allDay ? parseAllDayDate_(ev.endDate).getTime() : new Date(ev.endUtc).getTime();",
+          "      if (sMs < minMs) minMs = sMs;",
+          "      if (eMs > maxMs) maxMs = eMs;",
+          "    });",
+          "",
+          "    const padMs = 3 * 86400000;",
+          "    const existingList = cal.getEvents(new Date(minMs - padMs), new Date(maxMs + padMs));",
+          "    const existingByUid = {};",
+          "    existingList.forEach(function (item) {",
+          "      const desc = item.getDescription() || \"\";",
+          "      const match = desc.match(/\\[RosterUID:([^\\]]+)\\]/);",
+          "      if (match) existingByUid[match[1]] = item;",
+          "    });",
+          "",
+          "    let created = 0;",
+          "    let updated = 0;",
+          "    let failed = 0;",
+          "",
+          "    calEvents.forEach(function (ev) {",
+          "      try {",
+          "        const fullDesc = (ev.description ? ev.description + \"\\n\\n\" : \"\") + \"[RosterUID:\" + ev.uid + \"]\";",
+          "        const startObj = ev.allDay ? parseAllDayDate_(ev.startDate) : new Date(ev.startUtc);",
+          "        const endObj = ev.allDay ? parseAllDayDate_(ev.endDate) : new Date(ev.endUtc);",
+          "        let existing = existingByUid[ev.uid] || null;",
+          "",
+          "        // Replace cleanly if switching an existing event between timed and all-day",
+          "        if (existing && existing.isAllDayEvent() !== ev.allDay) {",
+          "          existing.deleteEvent();",
+          "          existing = null;",
+          "        }",
+          "",
+          "        if (existing) {",
+          "          existing.setTitle(ev.title);",
+          "          if (ev.allDay) {",
+          "            existing.setAllDayDates(startObj, endObj);",
+          "          } else {",
+          "            existing.setTime(startObj, endObj);",
+          "          }",
+          "          existing.setDescription(fullDesc);",
+          "          existing.setLocation(ev.location || \"\");",
+          "          updated++;",
+          "        } else {",
+          "          const opts = { description: fullDesc };",
+          "          if (ev.location) opts.location = ev.location;",
+          "          if (ev.allDay) {",
+          "            cal.createAllDayEvent(ev.title, startObj, endObj, opts);",
+          "          } else {",
+          "            cal.createEvent(ev.title, startObj, endObj, opts);",
+          "          }",
+          "          created++;",
+          "        }",
+          "      } catch (err) {",
+          "        failed++;",
+          "        Logger.log(\"Failed [\" + calName + \"] \" + ev.uid + \": \" + err);",
+          "      }",
+          "    });",
+          "",
+          "    const line = calName + \": \" + created + \" created, \" + updated + \" updated\" + (failed ? \", \" + failed + \" failed\" : \"\");",
+          "    Logger.log(line);",
+          "    summary.push(line);",
+          "  });",
+          "",
+          "  return summary.join(\" | \");",
+          "}",
+          ""
+        ];
+
+        return lines.join("\n");
+      }
+
+      // ------------------------------------------------------------------
+      // UPLOAD & SPREADSHEET PARSER (.xlsx / .xls / .csv via on-demand SheetJS)
+      // ------------------------------------------------------------------
+      let sheetJsPromise = null;
+      function loadSheetJs() {
+        if (window.XLSX) return Promise.resolve(window.XLSX);
+        if (sheetJsPromise) return sheetJsPromise;
+
+        sheetJsPromise = new Promise(function (resolve, reject) {
+          const script = document.createElement("script");
+          script.src = SHEETJS_URL;
+          script.async = true;
+          script.onload = function () {
+            if (window.XLSX) resolve(window.XLSX);
+            else reject(new Error("SheetJS loaded without XLSX global"));
+          };
+          script.onerror = function () {
+            sheetJsPromise = null;
+            reject(new Error("Could not load spreadsheet reader library"));
+          };
+          document.head.appendChild(script);
+        });
+        return sheetJsPromise;
+      }
+
+      // Minimal RFC 4180 CSV parser so .csv works even offline without SheetJS
+      function parseCsvRows(text) {
+        const rows = [];
+        let row = [];
+        let cell = "";
+        let inQuotes = false;
+        const clean = String(text || "").replace(/^\uFEFF/, "");
+
+        for (let i = 0; i < clean.length; i++) {
+          const ch = clean[i];
+          const next = clean[i + 1];
+          if (inQuotes) {
+            if (ch === '"' && next === '"') {
+              cell += '"';
+              i++;
+            } else if (ch === '"') {
+              inQuotes = false;
+            } else {
+              cell += ch;
+            }
+          } else {
+            if (ch === '"') {
+              inQuotes = true;
+            } else if (ch === ",") {
+              row.push(cell);
+              cell = "";
+            } else if (ch === "\n" || ch === "\r") {
+              if (ch === "\r" && next === "\n") i++;
+              row.push(cell);
+              rows.push(row);
+              row = [];
+              cell = "";
+            } else {
+              cell += ch;
+            }
+          }
+        }
+        if (cell.length > 0 || row.length > 0) {
+          row.push(cell);
+          rows.push(row);
+        }
+        return rows;
+      }
+
+      function parseDateToken(str) {
+        const s = String(str || "").trim();
+        if (!s) return null;
+
+        // DD-MMM-YYYY or DD MMM YY
+        let m = s.match(/^(\d{1,2})[\s\-\/]([A-Za-z]{3,9})[\s\-\/](\d{2,4})$/);
+        if (m) {
+          const monthIdx = MONTH_MAP[m[2].toLowerCase()];
+          if (monthIdx !== undefined) {
+            const yr = m[3].length === 2 ? 2000 + parseInt(m[3], 10) : parseInt(m[3], 10);
+            return { year: yr, monthIdx: monthIdx, day: parseInt(m[1], 10) };
+          }
+        }
+        // YYYY-MM-DD
+        m = s.match(/^(\d{4})[\-\/](\d{1,2})[\-\/](\d{1,2})/);
+        if (m) {
+          return {
+            year: parseInt(m[1], 10),
+            monthIdx: parseInt(m[2], 10) - 1,
+            day: parseInt(m[3], 10)
+          };
+        }
+        // DD/MM/YYYY
+        m = s.match(/^(\d{1,2})[\-\/](\d{1,2})[\-\/](\d{2,4})$/);
+        if (m) {
+          const yr = m[3].length === 2 ? 2000 + parseInt(m[3], 10) : parseInt(m[3], 10);
+          return {
+            year: yr,
+            monthIdx: parseInt(m[2], 10) - 1,
+            day: parseInt(m[1], 10)
+          };
+        }
+        return null;
+      }
+
+      function parseTimeWithOffset(str) {
+        const m = String(str || "").trim().match(/(\d{1,2}):(\d{2})(?:\s*\(\s*([+\-]\d+)\s*\))?/);
+        if (!m) return null;
+        return {
+          hh: parseInt(m[1], 10),
+          mm: parseInt(m[2], 10),
+          dayOffset: m[3] ? parseInt(m[3], 10) : 0
+        };
+      }
+
+      function buildUtcIso(dateObj, timeObj, extraDayOffset) {
+        const ms = Date.UTC(
+          dateObj.year,
+          dateObj.monthIdx,
+          dateObj.day + (timeObj.dayOffset || 0) + (extraDayOffset || 0),
+          timeObj.hh,
+          timeObj.mm,
+          0
+        );
+        return new Date(ms).toISOString().replace(".000Z", "Z");
+      }
+
+      function parseStationTimePair(cellA, cellB) {
+        const combined = (String(cellA || "") + " " + String(cellB || "")).trim();
+        const match = combined.match(/\b([A-Z]{3})\b[\s\/]*(\d{1,2}:\d{2}(?:\s*\([+\-]\d+\))?)/);
+        if (match) {
+          const t = parseTimeWithOffset(match[2]);
+          if (t) return { stn: match[1], time: t };
+        }
+        return null;
+      }
+
+      function toTitleCase(str) {
+        return String(str || "")
+          .toLowerCase()
+          .replace(/\b([a-z])/g, function (c) { return c.toUpperCase(); })
+          .replace(/\s+/g, " ")
+          .trim();
+      }
+
+      // Compute Monday-to-Sunday UTC grid window covering the primary month and spillovers
+      function computeGridBounds(events, targetYear, targetMonthIdx) {
+        const monthStart = new Date(Date.UTC(targetYear, targetMonthIdx, 1));
+        const monthEnd = new Date(Date.UTC(targetYear, targetMonthIdx + 1, 0));
+
+        let minMs = monthStart.getTime();
+        let maxMs = monthEnd.getTime();
+        const spilloverDays = [];
+
+        events.forEach(function (ev) {
+          const s = formatWithOffset(ev.startUtc, 480);
+          const e = formatWithOffset(ev.endUtc, 480);
+          const sDayMs = Date.UTC(s.year, s.monthIdx, s.day);
+          const eDayMs = Date.UTC(e.year, e.monthIdx, e.day);
+          if (sDayMs < minMs) minMs = sDayMs;
+          if (eDayMs > maxMs) maxMs = eDayMs;
+          if (e.monthIdx !== targetMonthIdx && eDayMs > monthEnd.getTime()) {
+            spilloverDays.push({ year: e.year, monthIdx: e.monthIdx, day: e.day });
+          }
+        });
+
+        // Align min to Monday (UTC day 1) and max to Sunday (UTC day 0)
+        const minDate = new Date(minMs);
+        const startShift = (minDate.getUTCDay() + 6) % 7;
+        const gridStart = new Date(minMs - startShift * 86400000);
+
+        const maxDate = new Date(maxMs);
+        const endShift = (7 - maxDate.getUTCDay()) % 7;
+        const gridEnd = new Date(maxMs + endShift * 86400000);
+
+        let heading = MONTHS_FULL[targetMonthIdx] + " " + targetYear;
+        if (spilloverDays.length > 0) {
+          spilloverDays.sort(function (a, b) {
+            return Date.UTC(a.year, a.monthIdx, a.day) - Date.UTC(b.year, b.monthIdx, b.day);
+          });
+          const last = spilloverDays[spilloverDays.length - 1];
+          const first = spilloverDays[0];
+          if (last.monthIdx === first.monthIdx && last.monthIdx !== targetMonthIdx) {
+            heading += " (+ " + MONTHS_SHORT[last.monthIdx] + " " + first.day + (first.day !== last.day ? "–" + last.day : "") + ")";
+          }
+        }
+
+        return {
+          gridStartUtc: gridStart.toISOString().replace(".000Z", "Z"),
+          gridEndUtc: gridEnd.toISOString().replace(".000Z", "Z"),
+          heading: heading
+        };
+      }
+
+      // Flexible parser for Malaysia Airlines iFlightCMS roster spreadsheets
+      function parseIflightRows(rows) {
+        let crewName = state.crewName;
+        let crewMeta = state.crewMeta;
+        let headerIdx = -1;
+
+        for (let r = 0; r < rows.length; r++) {
+          const line = rows[r].map(function (c) { return String(c || "").trim(); }).join(" | ");
+          if (headerIdx === -1 && r < 25) {
+            // Detect crew banner line e.g. "NAME | 2357971 | NBA | KUL | FS"
+            if (/\|\s*\d{6,8}\s*\|/.test(line) && !/updated by/i.test(line)) {
+              const parts = line.split("|").map(function (s) { return s.trim(); }).filter(Boolean);
+              const idIdx = parts.findIndex(function (p) { return /^\d{6,8}$/.test(p); });
+              if (idIdx > 0) {
+                crewName = parts[idIdx - 1];
+                const extras = parts.slice(idIdx).filter(function (p) { return !/^(NBA|NB|WB|FH|DH)/i.test(p); });
+                crewMeta = extras.slice(0, 3).join(" • ") || parts[idIdx];
+              }
+            }
+          }
+
+          const joinedLower = line.toLowerCase();
+          if (headerIdx === -1 && joinedLower.indexOf("date") >= 0 && (joinedLower.indexOf("pairing") >= 0 || joinedLower.indexOf("item") >= 0)) {
+            headerIdx = r;
+          }
+        }
+
+        if (headerIdx === -1) {
+          throw new Error("Could not find iFlightCMS header row (Date / Pairing / Item).");
+        }
+
+        const headers = rows[headerIdx].map(function (h) { return String(h || "").trim().toLowerCase(); });
+        const findCol = function (regex, fallback) {
+          const idx = headers.findIndex(function (h) { return regex.test(h); });
+          return idx >= 0 ? idx : fallback;
+        };
+
+        const colDate = findCol(/^date$/, 0);
+        const colPairing = findCol(/pairing|activity/, 1);
+        const colReport = findCol(/report/, 2);
+        const colItem = findCol(/^item$|flight/, 3);
+        const colWork = findCol(/work\s*type/, -1);
+        const colDep = findCol(/dep\s*stn|dep\s*time|^dep/, -1);
+        const colArr = findCol(/arr\.?\s*stn|arr\.?\s*time|^arr/, -1);
+        const colDeb = findCol(/debrief|^deb$/, -1);
+        const colFly = findCol(/flying\s*hrs/, -1);
+        const colDuty = findCol(/duty\s*hrs/, -1);
+        const colAc = findCol(/a\/c|aircraft/, -1);
+        const colHotel = findCol(/hotel/, -1);
+
+        const extracted = [];
+        const pendingHotels = [];
+        const monthCounts = {};
+        let currentDate = null;
+        let currentPairing = "";
+
+        for (let r = headerIdx + 1; r < rows.length; r++) {
+          const row = rows[r];
+          if (!row || row.length === 0) continue;
+
+          const rawJoined = row.map(function (c) { return String(c || "").trim(); }).join(" ").trim();
+          if (!rawJoined) continue;
+          if (/^legend\b/i.test(rawJoined)) break; // Stop at legend footer
+          if (/^date\s+pairing/i.test(rawJoined)) continue; // Skip repeated page header
+
+          const dateCandidate = parseDateToken(row[colDate]);
+          if (dateCandidate) {
+            currentDate = dateCandidate;
+          }
+          if (!currentDate) continue;
+
+          const pairingCell = String(row[colPairing] || "").trim();
+          if (pairingCell && pairingCell.indexOf("/") >= 0) {
+            currentPairing = pairingCell;
+          }
+
+          const itemRaw = String(row[colItem] || "").trim();
+          const itemUpper = itemRaw.toUpperCase();
+
+          // Handle continuation hotel text wrapped across page breaks (e.g. "SUITES")
+          if (!itemRaw && !dateCandidate && colHotel >= 0 && pendingHotels.length > 0) {
+            const extraHotel = String(row[colHotel] || "").trim();
+            if (extraHotel && /^[A-Z&\-\s]+$/.test(extraHotel) && extraHotel.length <= 24) {
+              const lastH = pendingHotels[pendingHotels.length - 1];
+              if (!lastH.hotelText.toUpperCase().includes(extraHotel.toUpperCase())) {
+                lastH.hotelText += " " + extraHotel;
+              }
+            }
+            continue;
+          }
+
+          // Skip Days Off and non-flight codes
+          if (!itemUpper || /^(D|DO\d*|AL|MC|OFF|SBY|STBY|LOF|TRG)$/.test(itemUpper)) continue;
+          if (!/^[A-Z]{2}\d{1,4}[A-Z]?$/.test(itemUpper)) continue;
+
+          const depParsed = colDep >= 0 ? parseStationTimePair(row[colDep], row[colDep + 1]) : null;
+          const arrParsed = colArr >= 0 ? parseStationTimePair(row[colArr], row[colArr + 1]) : null;
+          if (!depParsed || !arrParsed) continue;
+
+          const depUtc = buildUtcIso(currentDate, depParsed.time, 0);
+          let arrUtc = buildUtcIso(currentDate, arrParsed.time, 0);
+          // Safety rollover if arrival falls before departure without (+1)
+          if (new Date(arrUtc).getTime() <= new Date(depUtc).getTime()) {
+            arrUtc = buildUtcIso(currentDate, arrParsed.time, 1);
+          }
+
+          const workType = colWork >= 0 ? (String(row[colWork] || "").trim().toUpperCase() || "OP") : "OP";
+          const aircraft = colAc >= 0 ? String(row[colAc] || "").trim() : "";
+          const flyingHrs = colFly >= 0 ? String(row[colFly] || "").trim() : "";
+          const dutyHrs = colDuty >= 0 ? String(row[colDuty] || "").trim() : "";
+          const dateStamp = currentDate.year + pad2(currentDate.monthIdx + 1) + pad2(currentDate.day);
+          const monthKey = currentDate.year + "-" + currentDate.monthIdx;
+          monthCounts[monthKey] = (monthCounts[monthKey] || 0) + 1;
+
+          // Reporting time -> Work calendar
+          const rptTime = colReport >= 0 ? parseTimeWithOffset(row[colReport]) : null;
+          if (rptTime) {
+            const rptUtc = buildUtcIso(currentDate, rptTime, 0);
+            extracted.push({
+              id: "rpt-" + r + "-" + itemUpper,
+              uid: "mh-rpt-" + itemUpper.toLowerCase() + "-" + dateStamp + "@roster",
+              calendar: "Work",
+              category: "report",
+              title: "Report " + itemUpper + (workType === "PS" ? " PS" : "") + " (" + depParsed.stn + ")",
+              location: depParsed.stn + " Airport",
+              depStn: depParsed.stn,
+              arrStn: arrParsed.stn,
+              reportUtc: rptUtc,
+              depUtc: depUtc,
+              pairing: currentPairing,
+              aircraft: aircraft,
+              workType: workType
+            });
+          }
+
+          // Flight sector -> Roster calendar
+          extracted.push({
+            id: "flt-" + r + "-" + itemUpper,
+            uid: "mh-flt-" + itemUpper.toLowerCase() + "-" + dateStamp + "@roster",
+            calendar: "Roster",
+            category: "flight",
+            title: itemUpper + " " + depParsed.stn + " → " + arrParsed.stn + (workType === "PS" ? " (PS)" : ""),
+            location: depParsed.stn + " → " + arrParsed.stn,
+            depStn: depParsed.stn,
+            arrStn: arrParsed.stn,
+            startUtc: depUtc,
+            endUtc: arrUtc,
+            pairing: currentPairing,
+            aircraft: aircraft,
+            workType: workType,
+            flyingHrs: flyingHrs,
+            dutyHrs: dutyHrs,
+            notes: workType === "PS" ? "Positioning sector" : ""
+          });
+
+          // Hotel layover -> Default calendar (debrief/arrival + 30m until next duty report)
+          const hotelRaw = colHotel >= 0 ? String(row[colHotel] || "").trim() : "";
+          if (hotelRaw) {
+            const debTime = colDeb >= 0 ? parseTimeWithOffset(row[colDeb]) : null;
+            const checkInUtc = debTime
+              ? buildUtcIso(currentDate, debTime, 0)
+              : new Date(new Date(arrUtc).getTime() + 30 * 60000).toISOString().replace(".000Z", "Z");
+            pendingHotels.push({
+              id: "lay-" + r + "-" + arrParsed.stn,
+              uid: "mh-lay-" + arrParsed.stn.toLowerCase() + "-" + dateStamp + "@roster",
+              stn: arrParsed.stn,
+              hotelText: hotelRaw,
+              startUtc: checkInUtc,
+              pairing: currentPairing,
+              afterFlight: itemUpper
+            });
+          }
+        }
+
+        if (extracted.length === 0) {
+          throw new Error("No flight sectors found in the uploaded file.");
+        }
+
+        // Pair each hotel stay check-out to the next reporting event (fallback: +24h)
+        const reportEvents = extracted
+          .filter(function (e) { return e.category === "report"; })
+          .sort(function (a, b) { return new Date(a.reportUtc).getTime() - new Date(b.reportUtc).getTime(); });
+
+        pendingHotels.forEach(function (h) {
+          const checkInMs = new Date(h.startUtc).getTime();
+          const nextRpt = reportEvents.find(function (rpt) {
+            return new Date(rpt.reportUtc).getTime() > checkInMs;
+          });
+          const endUtc = nextRpt
+            ? nextRpt.reportUtc
+            : new Date(checkInMs + 24 * 3600000).toISOString().replace(".000Z", "Z");
+          const cleanName = toTitleCase(h.hotelText);
+          const title = cleanName + " (" + h.stn + ")";
+
+          extracted.push({
+            id: h.id,
+            uid: h.uid,
+            calendar: "Default",
+            category: "layover",
+            title: title,
+            location: title,
+            depStn: h.stn,
+            arrStn: h.stn,
+            startUtc: h.startUtc,
+            endUtc: endUtc,
+            pairing: h.pairing,
+            notes: "Layover after " + h.afterFlight
+          });
+        });
+
+        // Determine primary month from flight/report frequency
+        let primaryKey = Object.keys(monthCounts).sort(function (a, b) {
+          return monthCounts[b] - monthCounts[a];
+        })[0];
+        const parts = primaryKey.split("-");
+        const targetYear = parseInt(parts[0], 10);
+        const targetMonthIdx = parseInt(parts[1], 10);
+        const bounds = computeGridBounds(extracted, targetYear, targetMonthIdx);
+
+        return {
+          events: extracted,
+          crewName: crewName,
+          crewMeta: crewMeta,
+          crewHeader: crewName + " (" + crewMeta.replace(/\s•\s/g, " | ") + ")",
+          periodLabel: MONTHS_SHORT[targetMonthIdx] + " " + targetYear,
+          periodSlug: MONTHS_SHORT[targetMonthIdx] + targetYear,
+          calendarHeading: bounds.heading,
+          gridStartUtc: bounds.gridStartUtc,
+          gridEndUtc: bounds.gridEndUtc,
+          targetMonthIdx: targetMonthIdx
+        };
+      }
+
+      async function handleRosterFile(file) {
+        try {
+          const name = String(file.name || "shared-roster");
+          const mime = String(file.type || "").toLowerCase();
+          let ext = name.indexOf(".") >= 0 ? name.split(".").pop().toLowerCase() : "";
+
+          // Fallback to MIME type if Android Share strips the file extension
+          if (["xlsx", "xls", "csv"].indexOf(ext) === -1) {
+            if (mime.indexOf("spreadsheetml") >= 0) ext = "xlsx";
+            else if (mime.indexOf("ms-excel") >= 0) ext = "xls";
+            else if (mime.indexOf("csv") >= 0) ext = "csv";
+          }
+
+          if (["xlsx", "xls", "csv"].indexOf(ext) === -1) {
+            showToast("Please upload an .xlsx, .xls, or .csv roster file.");
+            return;
+          }
+
+          showToast("Reading " + name + "...");
+          let rows;
+          if (ext === "csv") {
+            const text = await file.text();
+            rows = parseCsvRows(text);
+          } else {
+            const XLSX = await loadSheetJs();
+            const buffer = await file.arrayBuffer();
+            const workbook = XLSX.read(buffer, { type: "array" });
+            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+            rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, raw: false, defval: "" });
+          }
+
+          const parsed = parseIflightRows(rows);
+          state.events = parsed.events;
+          state.crewName = parsed.crewName;
+          state.crewMeta = parsed.crewMeta;
+          state.crewHeader = parsed.crewHeader;
+          state.periodLabel = parsed.periodLabel;
+          state.periodSlug = parsed.periodSlug;
+          state.calendarHeading = parsed.calendarHeading;
+          state.gridStartUtc = parsed.gridStartUtc;
+          state.gridEndUtc = parsed.gridEndUtc;
+          state.targetMonthIdx = parsed.targetMonthIdx;
+          saveRosterState();
+
+          renderAll();
+          showToast("Loaded " + parsed.events.length + " events from " + name);
+        } catch (err) {
+          showToast("Could not parse file: " + (err && err.message ? err.message : String(err)));
+        }
+      }
+
+      // ------------------------------------------------------------------
+      // DOWNLOAD, TOAST & NATIVE SHARE HELPERS
+      // ------------------------------------------------------------------
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = $("toast");
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove("hidden");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          el.classList.add("hidden");
+        }, 3200);
+      }
+
+      function downloadFile(content, filename, mime) {
+        try {
+          const blob = new Blob([content], { type: mime });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+          showToast("Downloaded " + filename);
+        } catch (err) {
+          showToast("Download failed — try sharing instead.");
+        }
+      }
+
+      // Native OS Share Sheet helper (Web Share API Level 2) with safe download fallback
+      function shareFileSafe(content, filename, shareMime, fallbackMime) {
+        try {
+          if (typeof File !== "undefined" && typeof navigator.share === "function") {
+            const file = new File([content], filename, { type: shareMime });
+            const canShareFiles = typeof navigator.canShare === "function"
+              ? navigator.canShare({ files: [file] })
+              : true;
+
+            if (canShareFiles) {
+              navigator.share({
+                files: [file],
+                title: filename
+              }).then(function () {
+                showToast("Shared " + filename);
+              }).catch(function (err) {
+                if (err && err.name === "AbortError") return; // User dismissed share sheet
+                downloadFile(content, filename, fallbackMime);
+                showToast("Share blocked in this view — downloaded " + filename + " to send manually.");
+              });
+              return;
+            }
+          }
+        } catch (err) {
+          // Fall through cleanly to download fallback
+        }
+        downloadFile(content, filename, fallbackMime);
+        showToast("Share tool not supported here — downloaded " + filename + " instead.");
+      }
+
+      // Clipboard helper with execCommand fallback for sandboxed preview iframes
+      function fallbackCopy(textareaEl) {
+        try {
+          if (!textareaEl) return false;
+          textareaEl.focus();
+          textareaEl.select();
+          textareaEl.setSelectionRange(0, textareaEl.value.length);
+          return document.execCommand("copy");
+        } catch (err) {
+          return false;
+        }
+      }
+
+      function copyTextSafe(text, textareaEl) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          return navigator.clipboard.writeText(text).then(function () {
+            return true;
+          }).catch(function () {
+            return fallbackCopy(textareaEl);
+          });
+        }
+        return Promise.resolve(fallbackCopy(textareaEl));
+      }
+
+      function openScriptModal() {
+        const events = getActiveEvents();
+        let flights = 0;
+        let reports = 0;
+        let hotels = 0;
+        events.forEach(function (ev) {
+          if (ev.category === "flight") flights++;
+          else if (ev.category === "report") reports++;
+          else if (ev.category === "layover") hotels++;
+        });
+        const leadText = state.reportLeadHours > 0 ? " (-" + state.reportLeadHours + "h)" : " (Exact)";
+        $("scriptModalMeta").textContent =
+          flights + " Flights → Roster • " +
+          reports + " Reports" + leadText + " → Work • " +
+          hotels + " Hotels (All day) → Default";
+        const area = $("scriptCodeArea");
+        area.value = generateAppsScript();
+        $("btnCopyScript").textContent = "Copy";
+        $("scriptModal").classList.remove("hidden");
+        setTimeout(function () { area.focus(); }, 0);
+      }
+
+      function closeScriptModal() {
+        const modal = $("scriptModal");
+        if (modal) modal.classList.add("hidden");
+      }
+
+      // ------------------------------------------------------------------
+      // EVENT BINDINGS & INITIALIZATION
+      // ------------------------------------------------------------------
+      function bindEvents() {
+        $("btnViewCalendar").addEventListener("click", function () {
+          state.view = "calendar";
+          updateViewTabs();
+        });
+        $("btnViewTable").addEventListener("click", function () {
+          state.view = "table";
+          updateViewTabs();
+        });
+
+        // Upload button and hidden spreadsheet file picker
+        const fileInput = $("rosterFileInput");
+        $("btnOpenFile").addEventListener("click", function () {
+          if (fileInput) fileInput.click();
+        });
+        if (fileInput) {
+          fileInput.addEventListener("change", function (e) {
+            const files = e && e.target ? e.target.files : null;
+            if (files && files.length > 0) {
+              handleRosterFile(files[0]);
+            }
+            // Clear value so re-uploading the same file still triggers change
+            fileInput.value = "";
+          });
+        }
+
+        // Reporting lead-time selector (3h / 4h / Exact)
+        $("btnLead3").addEventListener("click", function () { setReportLead(3); });
+        $("btnLead4").addEventListener("click", function () { setReportLead(4); });
+        $("btnLead0").addEventListener("click", function () { setReportLead(0); });
+
+        // Export & native OS Share controls
+        $("btnMergedIcs").addEventListener("click", function () {
+          const filename = "Crew_Roster_" + state.periodSlug + getLeadFileSuffix() + ".ics";
+          downloadFile(generateMergedIcs(), filename, "text/calendar;charset=utf-8");
+        });
+
+        $("btnMergedCsv").addEventListener("click", function () {
+          const filename = "Crew_Roster_" + state.periodSlug + getLeadFileSuffix() + ".csv";
+          downloadFile(generateMergedCsv(), filename, "text/csv;charset=utf-8");
+        });
+
+        $("btnShareIcs").addEventListener("click", function () {
+          const filename = "Crew_Roster_" + state.periodSlug + getLeadFileSuffix() + ".ics";
+          shareFileSafe(generateMergedIcs(), filename, "text/calendar", "text/calendar;charset=utf-8");
+        });
+
+        // Google Apps Script modal controls (Roster, Work & Default calendars)
+        $("btnAppsScript").addEventListener("click", openScriptModal);
+        $("btnCloseScript").addEventListener("click", closeScriptModal);
+        $("scriptModal").addEventListener("click", function (e) {
+          if (e.target === $("scriptModal")) closeScriptModal();
+        });
+        $("btnCopyScript").addEventListener("click", function () {
+          const area = $("scriptCodeArea");
+          copyTextSafe(area.value, area).then(function (ok) {
+            if (ok) {
+              $("btnCopyScript").textContent = "Copied!";
+              showToast("Apps Script copied to clipboard");
+              setTimeout(function () {
+                const btn = $("btnCopyScript");
+                if (btn) btn.textContent = "Copy";
+              }, 2000);
+            } else {
+              showToast("Select the code box and copy manually");
+            }
+          });
+        });
+        $("btnDownloadScript").addEventListener("click", function () {
+          const filename = "Sync_Roster_" + state.periodSlug + getLeadFileSuffix() + ".gs";
+          downloadFile(generateAppsScript(), filename, "text/plain;charset=utf-8");
+        });
+        $("btnShareScript").addEventListener("click", function () {
+          const filename = "Sync_Roster_" + state.periodSlug + getLeadFileSuffix() + ".gs";
+          shareFileSafe(generateAppsScript(), filename, "text/plain", "text/plain;charset=utf-8");
+        });
+        window.addEventListener("keydown", function (e) {
+          if (e.key === "Escape") {
+            const modal = $("scriptModal");
+            if (modal && !modal.classList.contains("hidden")) {
+              closeScriptModal();
+            }
+          }
+        });
+
+        // Full-window drag-and-drop overlay for roster spreadsheets
+        const overlay = $("dropOverlay");
+        let dragDepth = 0;
+
+        function hasFiles(e) {
+          if (!e || !e.dataTransfer || !e.dataTransfer.types) return false;
+          return Array.prototype.indexOf.call(e.dataTransfer.types, "Files") !== -1;
+        }
+
+        window.addEventListener("dragenter", function (e) {
+          if (!hasFiles(e)) return;
+          e.preventDefault();
+          dragDepth++;
+          if (overlay) overlay.classList.remove("hidden");
+        });
+
+        window.addEventListener("dragover", function (e) {
+          if (!hasFiles(e)) return;
+          e.preventDefault();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+        });
+
+        window.addEventListener("dragleave", function (e) {
+          if (!hasFiles(e)) return;
+          dragDepth = Math.max(0, dragDepth - 1);
+          if (dragDepth === 0 && overlay) overlay.classList.add("hidden");
+        });
+
+        window.addEventListener("drop", function (e) {
+          if (!hasFiles(e)) return;
+          e.preventDefault();
+          dragDepth = 0;
+          if (overlay) overlay.classList.add("hidden");
+          const files = e.dataTransfer ? e.dataTransfer.files : null;
+          if (files && files.length > 0) {
+            handleRosterFile(files[0]);
+          }
+        });
+      }
+
+      // Register Service Worker only on HTTPS or localhost so sandboxed Preview stays error-free
+      function registerServiceWorker() {
+        try {
+          if (!("serviceWorker" in navigator)) return;
+          const isLocal = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+          if (location.protocol !== "https:" && !isLocal) return;
+
+          navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(function () {
+            // Silently ignore registration errors in unsupported environments
+          });
+        } catch (err) {
+          // Ignore sandboxed origin errors
+        }
+      }
+
+      // Retrieve files shared directly from Android Share Sheet via sw.js
+      async function checkForSharedRoster() {
+        try {
+          const params = new URLSearchParams(window.location.search || "");
+          const sharedFlag = params.get("shared");
+          if (!sharedFlag) return;
+
+          // Clear query string so manual reloads do not re-trigger import
+          try {
+            window.history.replaceState(null, "", window.location.pathname);
+          } catch (err) {
+            // Ignore history restrictions
+          }
+
+          if (sharedFlag === "empty") {
+            showToast("No roster file was received from the share menu.");
+            return;
+          }
+          if (sharedFlag === "error") {
+            showToast("Share failed: " + (params.get("msg") || "unable to read file"));
+            return;
+          }
+          if (!("serviceWorker" in navigator)) return;
+
+          // Wait briefly for the service worker to activate on cold launches
+          if (navigator.serviceWorker.ready) {
+            await Promise.race([
+              navigator.serviceWorker.ready,
+              new Promise(function (resolve) { setTimeout(resolve, 2500); })
+            ]);
+          }
+
+          const resp = await fetch("./get-shared-roster", { cache: "no-store" });
+          if (resp.status === 200 && resp.headers.get("X-Shared-Roster") === "1") {
+            const blob = await resp.blob();
+            const rawName = resp.headers.get("X-File-Name") || "shared-roster.xlsx";
+            const fileName = decodeURIComponent(rawName);
+            const fileType = resp.headers.get("Content-Type") || blob.type || "application/octet-stream";
+            const file = new File([blob], fileName, { type: fileType });
+            await handleRosterFile(file);
+          }
+        } catch (err) {
+          showToast("Could not retrieve shared roster file.");
+        }
+      }
+
+      function initApp() {
+        try {
+          bindEvents();
+          loadSavedRosterState();
+          renderAll();
+          registerServiceWorker();
+          checkForSharedRoster();
+
+          // W3C File Handling API hook for installed PWA launches
+          if ("launchQueue" in window && window.launchQueue && typeof window.launchQueue.setConsumer === "function") {
+            window.launchQueue.setConsumer(async function (launchParams) {
+              if (launchParams && launchParams.files && launchParams.files.length > 0) {
+                const file = await launchParams.files[0].getFile();
+                handleRosterFile(file);
+              }
+            });
+          }
+        } catch (err) {
+          const banner = $("errorBanner");
+          if (banner) {
+            banner.textContent = "Preview initialization error: " + (err && err.message ? err.message : String(err));
+            banner.classList.remove("hidden");
+          }
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initApp);
+      } else {
+        initApp();
+      }
+    })();
+  </script>
+</body>
+</html>
