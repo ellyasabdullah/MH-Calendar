@@ -4,7 +4,7 @@
 //   2. Android Web Share Target (POST ./share-target -> GET ./get-shared-roster)
 //   3. Passes Google Sign-In / Calendar API calls straight to the network (never cached)
 
-const APP_CACHE_NAME = "mh-calendar-shell-v2";
+const APP_CACHE_NAME = "mh-calendar-shell-v4";
 const SHARE_CACHE_NAME = "mh-calendar-share-v1";
 const SHELL_ASSETS = [
   "./",
