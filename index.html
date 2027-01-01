@@ -200,33 +200,12 @@
     <!-- Error Banner (shown only on initialization or fatal error) -->
     <div id="errorBanner" role="alert" class="hidden rounded-xl bg-red-50 border border-red-300 text-red-900 px-4 py-3 text-xs sm:text-sm font-medium shadow-sm"></div>
 
-    <!-- Reporting Start Lead-Time & Roster Timezone Strip -->
-    <section aria-label="Time Controls" class="flex flex-wrap items-center justify-center sm:justify-between gap-2">
-      <div class="flex flex-wrap items-center justify-center gap-2 rounded-full bg-mh-peachLight border border-[#8E8C7D]/55 px-3.5 py-1.5 shadow-sm text-xs font-semibold text-mh-ink">
-        <span>Reporting:</span>
-        <div role="group" aria-label="Reporting start lead time" class="inline-flex p-0.5 rounded-full bg-[#EFE0D3] border border-[#9E9789]/55">
-          <button id="btnLeadExact" type="button" class="px-2.5 py-1 rounded-full text-xs font-semibold text-mh-ink/80 hover:text-mh-ink transition cursor-pointer">
-            Exact
-          </button>
-          <button id="btnLead3" type="button" class="px-2.5 py-1 rounded-full text-xs font-semibold text-mh-ink/80 hover:text-mh-ink transition cursor-pointer">
-            3h before
-          </button>
-          <button id="btnLead4" type="button" class="px-2.5 py-1 rounded-full text-xs font-bold bg-mh-olive text-white shadow-sm transition cursor-pointer">
-            4h before
-          </button>
-        </div>
-        <span id="leadPreviewHint" class="hidden xl:inline text-[11px] font-medium text-mh-muted tabular-nums">
-          Starts 4h before reporting time
-        </span>
-      </div>
-
+    <!-- Roster Timezone Strip -->
+    <section aria-label="Time Controls" class="flex flex-wrap items-center justify-center gap-2">
       <div class="flex flex-wrap items-center justify-center gap-2 rounded-full bg-mh-peachLight border border-[#8E8C7D]/55 px-3.5 py-1.5 shadow-sm text-xs font-semibold text-mh-ink">
         <span>Timezone:</span>
         <div role="group" aria-label="Roster timezone" class="inline-flex p-0.5 rounded-full bg-[#EFE0D3] border border-[#9E9789]/55">
-          <button id="btnSrcUtc" type="button" class="px-2.5 py-1 rounded-full text-xs font-bold bg-mh-olive text-white shadow-sm transition cursor-pointer">
-            UTC
-          </button>
-          <button id="btnSrcMyt" type="button" class="px-2.5 py-1 rounded-full text-xs font-semibold text-mh-ink/80 hover:text-mh-ink transition cursor-pointer">
+          <button id="btnSrcMyt" type="button" class="px-2.5 py-1 rounded-full text-xs font-bold bg-mh-olive text-white shadow-sm transition cursor-pointer">
             MYT
           </button>
           <button id="btnSrcLocal" type="button" class="px-2.5 py-1 rounded-full text-xs font-semibold text-mh-ink/80 hover:text-mh-ink transition cursor-pointer">
@@ -471,8 +450,8 @@
       // ------------------------------------------------------------------
       // CONFIGURATION & STORAGE KEYS
       // ------------------------------------------------------------------
-      const LEAD_STORAGE_KEY = "mh_roster_lead_hours_v2";
-      const SOURCE_TZ_STORAGE_KEY = "mh_roster_source_tz_v2";
+      const REPORT_LEAD_HOURS = 4;
+      const SOURCE_TZ_STORAGE_KEY = "mh_roster_source_tz_v3";
       const ROSTER_STORAGE_KEY = "mh_roster_cal_saved_v2";
       // Hardcoded MH Calendar OAuth Web Client ID for all crew members
       const DEFAULT_GOOGLE_CLIENT_ID = "587432907281-vta92tol9r8g1d7r5l12cbdk1er2sb1r.apps.googleusercontent.com";
@@ -635,7 +614,6 @@
       // ------------------------------------------------------------------
       const state = {
         view: "calendar",
-        leadHours: loadLeadHours(),
         sourceTzMode: loadSourceTzMode(),
         rawRows: null,
         crewName: "",
@@ -919,32 +897,14 @@
       // ------------------------------------------------------------------
       // PERSISTENCE (Wrapped safely in try/catch for preview iframes)
       // ------------------------------------------------------------------
-      function loadLeadHours() {
-        try {
-          const raw = localStorage.getItem(LEAD_STORAGE_KEY);
-          if (raw === "0" || raw === "3" || raw === "4") return Number(raw);
-        } catch (err) {
-          // Ignore storage restrictions
-        }
-        return 4;
-      }
-
-      function saveLeadHours(hours) {
-        try {
-          localStorage.setItem(LEAD_STORAGE_KEY, String(hours));
-        } catch (err) {
-          // Ignore storage restrictions
-        }
-      }
-
       function loadSourceTzMode() {
         try {
           const raw = localStorage.getItem(SOURCE_TZ_STORAGE_KEY);
-          if (raw === "utc" || raw === "myt" || raw === "local") return raw;
+          if (raw === "myt" || raw === "local") return raw;
         } catch (err) {
           // Ignore storage restrictions
         }
-        return "utc";
+        return "myt";
       }
 
       function saveSourceTzMode(mode) {
@@ -1052,11 +1012,10 @@
       }
 
       // ------------------------------------------------------------------
-      // EFFECTIVE EVENT COMPUTATION (applies 4h / 3h / Exact reporting lead)
+      // EFFECTIVE EVENT COMPUTATION (fixed 4h reporting lead time)
       // ------------------------------------------------------------------
       function getLeadFileSuffix() {
-        if (state.leadHours === 0) return "_Exact";
-        return "_Rep-" + state.leadHours + "h";
+        return "_Rep-" + REPORT_LEAD_HOURS + "h";
       }
 
       function getEffectiveEvent(ev) {
@@ -1065,23 +1024,13 @@
         }
         const repIso = ev.baseReportUtc || ev.endUtc || ev.startUtc;
         const repMs = new Date(repIso).getTime();
-        const lead = state.leadHours;
-        let startMs = repMs;
-        let endMs = repMs;
-        let title = ev.title;
-        let leadDesc = "";
-
-        if (lead > 0) {
-          startMs = repMs - lead * 3600000;
-          endMs = repMs;
-          const stInfo = getStationInfoAt(ev.station || "KUL", repIso);
-          const repLocal = formatWithOffset(repIso, stInfo.offsetMin);
-          leadDesc = "Prep starts " + lead + "h before reporting (" + repLocal.timeStr + " " + stInfo.label + ").";
-        } else {
-          startMs = repMs;
-          endMs = repMs + 30 * 60000;
-          leadDesc = "Exact reporting time (30-min calendar block).";
-        }
+        const lead = REPORT_LEAD_HOURS;
+        const startMs = repMs - lead * 3600000;
+        const endMs = repMs;
+        const title = ev.title;
+        const stInfo = getStationInfoAt(ev.station || "KUL", repIso);
+        const repLocal = formatWithOffset(repIso, stInfo.offsetMin);
+        const leadDesc = "Prep starts " + lead + "h before reporting (" + repLocal.timeStr + " " + stInfo.label + ").";
 
         const startUtc = new Date(startMs).toISOString();
         const endUtc = new Date(endMs).toISOString();
@@ -1128,29 +1077,8 @@
         $("tableView").classList.toggle("hidden", isCal);
       }
 
-      function updateLeadButtons() {
-        const map = [
-          { id: "btnLeadExact", val: 0 },
-          { id: "btnLead3", val: 3 },
-          { id: "btnLead4", val: 4 }
-        ];
-        map.forEach(function (item) {
-          const active = state.leadHours === item.val;
-          $(item.id).className = active
-            ? "px-2.5 py-1 rounded-full text-xs font-bold bg-mh-olive text-white shadow-sm transition cursor-pointer"
-            : "px-2.5 py-1 rounded-full text-xs font-semibold text-mh-ink/80 hover:text-mh-ink transition cursor-pointer";
-        });
-        const hint = $("leadPreviewHint");
-        if (hint) {
-          hint.textContent = state.leadHours === 0
-            ? "Exact reporting deadline"
-            : "Starts " + state.leadHours + "h before reporting time";
-        }
-      }
-
       function updateSourceTzButtons() {
         const map = [
-          { id: "btnSrcUtc", val: "utc" },
           { id: "btnSrcMyt", val: "myt" },
           { id: "btnSrcLocal", val: "local" }
         ];
@@ -1162,14 +1090,8 @@
         });
       }
 
-      function setLeadHours(hours) {
-        state.leadHours = (hours === 0 || hours === 3) ? hours : 4;
-        saveLeadHours(state.leadHours);
-        renderAll();
-      }
-
       function setSourceTzMode(mode) {
-        const validMode = (mode === "myt" || mode === "local") ? mode : "utc";
+        const validMode = mode === "local" ? "local" : "myt";
         state.sourceTzMode = validMode;
         saveSourceTzMode(validMode);
         if (Array.isArray(state.rawRows) && state.rawRows.length > 0) {
@@ -1187,7 +1109,7 @@
             state.events = parsed.events;
             saveRosterState();
             renderAll();
-            const labelMap = { utc: "UTC", myt: "MYT (+8)", local: "Local Station Time" };
+            const labelMap = { myt: "MYT (+8)", local: "Local Station Time" };
             showToast("Re-calculated times as " + labelMap[validMode]);
             return;
           } catch (err) {
@@ -1489,7 +1411,6 @@
       function renderAll() {
         const events = getActiveEvents();
         updateViewTabs();
-        updateLeadButtons();
         updateSourceTzButtons();
         renderHeaderAndTiles(events);
         renderCalendarGrid(events);
@@ -1653,9 +1574,7 @@
         if ($("syncCountWork")) $("syncCountWork").textContent = String(w);
         if ($("syncCountDefault")) $("syncCountDefault").textContent = String(d);
         if ($("syncSignOnLeadTag")) {
-          $("syncSignOnLeadTag").textContent = state.leadHours === 0
-            ? "Rep (Exact)"
-            : "Rep (-" + state.leadHours + "h)";
+          $("syncSignOnLeadTag").textContent = "Rep (-" + REPORT_LEAD_HOURS + "h)";
         }
       }
 
@@ -2355,9 +2274,8 @@
         if (inlineOffset !== null && inlineOffset !== undefined) {
           return wallClockToUtcIso(y, m, d, hh, mm, inlineOffset);
         }
-        if (tzMode === "myt") return wallClockToUtcIso(y, m, d, hh, mm, 480);
         if (tzMode === "local") return stationLocalToUtcIso(y, m, d, hh, mm, stnCode || "KUL");
-        return wallClockToUtcIso(y, m, d, hh, mm, 0);
+        return wallClockToUtcIso(y, m, d, hh, mm, 480);
       }
 
       function findHeaderRow(rows) {
@@ -2660,7 +2578,7 @@
           D: true, DO: true,
           OFF: true, AL: true, MC: true, UL: true, ML: true, EL: true
         };
-        const activeTz = (tzMode === "myt" || tzMode === "local") ? tzMode : "utc";
+        const activeTz = tzMode === "local" ? "local" : "myt";
 
         const extracted = [];
         let currentDate = null;
@@ -2841,7 +2759,7 @@
           const rawHotel = getCellText(line, col.hotel).replace(/\s+/g, " ").trim();
           const hotelName = rawHotel ? titleCaseName(rawHotel) : "";
 
-          // Convert departure time to UTC based on user-selected Timezone (UTC / MYT / Local)
+          // Convert departure time to UTC based on user-selected Timezone (MYT / Local)
           let depUtc = wallClockToUtcByMode(currentDate, dep.time, depStn, activeTz, dep.inlineOffset);
           let depMs = new Date(depUtc).getTime();
 
@@ -3044,7 +2962,7 @@
 
           saveRosterState();
           renderAll();
-          const tzName = state.sourceTzMode === "myt" ? "MYT" : state.sourceTzMode === "local" ? "Local" : "UTC";
+          const tzName = state.sourceTzMode === "local" ? "Local" : "MYT";
           showToast("Loaded " + parsed.events.length + " events (" + tzName + ") for " + parsed.periodLabel);
         } catch (err) {
           showToast("Error: " + (err && err.message ? err.message : "Could not parse file."), 4500);
@@ -3158,13 +3076,7 @@
           fileInput.value = "";
         });
 
-        // Reporting lead time selector (Exact / 3h before / 4h before)
-        $("btnLeadExact").addEventListener("click", function () { setLeadHours(0); });
-        $("btnLead3").addEventListener("click", function () { setLeadHours(3); });
-        $("btnLead4").addEventListener("click", function () { setLeadHours(4); });
-
-        // Roster timezone selector (UTC / MYT / Local)
-        $("btnSrcUtc").addEventListener("click", function () { setSourceTzMode("utc"); });
+        // Roster timezone selector (MYT / Local)
         $("btnSrcMyt").addEventListener("click", function () { setSourceTzMode("myt"); });
         $("btnSrcLocal").addEventListener("click", function () { setSourceTzMode("local"); });
 
