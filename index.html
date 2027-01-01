@@ -7,12 +7,12 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="MH Cal Sync" />
+  <meta name="apple-mobile-web-app-title" content="MH Calendar" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-  <title>Crew Roster — Google Calendar Importer</title>
+  <title>MH Calendar</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Load Inter font with clean system fallback -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -35,7 +35,7 @@
               sageSoft: "#E6EAE0",       // Reporting / day-trip tint
               sageBorder: "#9CA38C",     // Reporting border
               peach: "#CFA994",          // Main dusty-peach canvas backdrop
-              peachLight: "#FBECE0",     // Cream-peach pills & Share button
+              peachLight: "#FBECE0",     // Cream-peach pills & dropzone surface
               peachWash: "#FDF0E6",      // All-day hotel / AWAY card surface
               peachBorder: "#D6A28B",    // All-day hotel / AWAY border
               clay: "#D1A288",           // Primary Upload button
@@ -109,14 +109,12 @@
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
             <h1 id="headerTitle" class="text-base sm:text-lg font-bold tracking-tight text-white truncate">
-              Crew Roster — Jan 2027
+              MH Calendar
             </h1>
-            <span id="headerMeta" class="inline-flex items-center rounded-full bg-white/15 text-mh-peachLight border border-white/25 px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold">
-              2357971 • KUL • FS
-            </span>
+            <span id="headerMeta" class="hidden inline-flex items-center rounded-full bg-white/15 text-mh-peachLight border border-white/25 px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold"></span>
           </div>
           <p id="headerCrewName" class="text-[11px] font-medium tracking-wide text-mh-peachLight/90 truncate">
-            WAN ELLYAS BIN WAN ABDULLAH
+            Upload your roster to begin
           </p>
         </div>
       </div>
@@ -172,6 +170,16 @@
     <!-- Error Banner (only visible if initialization fails) -->
     <div id="errorBanner" class="hidden rounded-xl border border-red-300 bg-red-50 text-red-900 px-4 py-3 text-xs sm:text-sm font-semibold"></div>
 
+    <!-- Empty-State Upload / Drop Zone (matches MH Roster & MH Flights; hides once a roster is loaded) -->
+    <button id="emptyUploadZone" type="button" class="w-full rounded-2xl border-2 border-dashed border-mh-olive/55 bg-mh-peachLight hover:bg-[#FDF3EA] px-5 py-5 sm:py-6 text-center shadow-sm transition cursor-pointer">
+      <div class="text-sm sm:text-base font-bold text-mh-ink">
+        Drop your <span class="font-extrabold">MH Roster Excel / CSV</span> here, or tap to upload.
+      </div>
+      <div class="mt-1 text-xs font-medium text-mh-muted">
+        Saved offline on this device • Base time (KUL).
+      </div>
+    </button>
+
     <!-- Compact Summary Tiles (cream-peach pills matching MH Roster/Flights control bar) -->
     <section aria-label="Roster Summary" class="grid grid-cols-3 gap-2 sm:gap-3">
       <div class="rounded-2xl bg-mh-peachLight border border-[#8E8C7D]/55 px-3 py-2.5 sm:px-4 sm:py-2.5 flex items-center justify-between shadow-sm">
@@ -181,7 +189,7 @@
         </div>
         <div class="flex items-center gap-2 shrink-0">
           <span class="hidden sm:inline-block w-2.5 h-2.5 rounded-sm bg-mh-olive"></span>
-          <span id="tileFlightsCount" class="text-lg sm:text-2xl font-extrabold tabular-nums text-mh-oliveDeep">14</span>
+          <span id="tileFlightsCount" class="text-lg sm:text-2xl font-extrabold tabular-nums text-mh-oliveDeep">0</span>
         </div>
       </div>
 
@@ -192,7 +200,7 @@
         </div>
         <div class="flex items-center gap-2 shrink-0">
           <span class="hidden sm:inline-block w-2.5 h-2.5 rounded-sm bg-mh-sageSoft border border-mh-sageBorder"></span>
-          <span id="tileReportsCount" class="text-lg sm:text-2xl font-extrabold tabular-nums text-mh-oliveDeep">12</span>
+          <span id="tileReportsCount" class="text-lg sm:text-2xl font-extrabold tabular-nums text-mh-oliveDeep">0</span>
         </div>
       </div>
 
@@ -203,7 +211,7 @@
         </div>
         <div class="flex items-center gap-2 shrink-0">
           <span class="hidden sm:inline-block w-2.5 h-2.5 rounded-sm bg-mh-peachWash border border-mh-peachBorder"></span>
-          <span id="tileHotelsCount" class="text-lg sm:text-2xl font-extrabold tabular-nums text-mh-terracottaText">6</span>
+          <span id="tileHotelsCount" class="text-lg sm:text-2xl font-extrabold tabular-nums text-mh-terracottaText">0</span>
         </div>
       </div>
     </section>
@@ -225,7 +233,7 @@
         </div>
       </div>
       <div id="leadPreviewHint" class="text-[11px] sm:text-xs font-medium text-mh-muted tabular-nums">
-        e.g. MH156 report 17:30 MYT → 13:30 – 17:30
+        Starts 4h before reporting time
       </div>
     </section>
 
@@ -234,7 +242,7 @@
       <div class="flex flex-wrap items-baseline justify-between gap-2 pb-2.5 mb-2.5 border-b-2 border-mh-olive">
         <div class="min-w-0">
           <h2 id="calendarTitle" class="text-xl sm:text-2xl font-extrabold uppercase tracking-tight leading-none text-mh-olive">
-            <span>JANUARY</span><span class="text-[#A5A99D] font-normal ml-1.5">2027</span><span class="text-mh-muted text-xs sm:text-sm font-semibold normal-case tracking-normal ml-2">(+ Feb 1–3)</span>
+            <span>ROSTER</span>
           </h2>
           <p id="calendarBaseLine" class="mt-1 text-[11px] font-semibold uppercase tracking-wider text-mh-muted">
             BASE: KUL • MYT (UTC+8)
@@ -271,7 +279,7 @@
     <section id="tableSection" class="hidden rounded-2xl bg-white border border-[#B5927E]/50 shadow-lg p-3 sm:p-5 overflow-hidden">
       <div class="flex flex-wrap items-baseline justify-between gap-2 pb-2.5 mb-3 border-b-2 border-mh-olive">
         <h2 id="tableTitle" class="text-base sm:text-lg font-extrabold uppercase tracking-tight text-mh-olive">
-          All Scheduled Events (32)
+          All Scheduled Events (0)
         </h2>
         <span class="text-[11px] sm:text-xs font-semibold text-mh-muted">Flights/Reports in MYT (UTC+8) • Hotels as all-day local dates</span>
       </div>
@@ -331,7 +339,7 @@
 
         <!-- Connection / Progress Status -->
         <div id="googleStatusBox" class="rounded-xl bg-mh-peachLight border border-[#8E8C7D]/45 px-3.5 py-2.5 text-xs font-medium text-mh-ink">
-          Sign in once to create or update all three calendars automatically. Re-syncing updates existing events in place without duplicates.
+          Upload a roster file first, then sign in once to sync Roster, Work, and Default calendars automatically.
         </div>
 
         <!-- Progress Bar (shown only during active sync) -->
@@ -344,48 +352,6 @@
 
         <!-- Error Banner (shown if sign-in or API call fails) -->
         <div id="googleErrorBox" class="hidden rounded-xl border border-red-300 bg-red-50 text-red-900 px-3.5 py-2.5 text-xs font-medium leading-relaxed"></div>
-
-        <!-- Collapsible OAuth Client ID Setup -->
-        <details id="googleSetupDetails" class="rounded-xl border border-[#D4D6CE] bg-[#FAF9F6] px-3.5 py-2.5 text-xs">
-          <summary class="font-bold text-mh-oliveDeep cursor-pointer select-none">
-            Setup &amp; OAuth Client ID
-          </summary>
-          <div class="mt-3 space-y-2.5 text-mh-ink">
-            <div>
-              <label for="googleClientIdInput" class="block text-[11px] font-bold uppercase tracking-wider text-mh-muted mb-1">
-                Google OAuth Client ID
-              </label>
-              <div class="flex gap-1.5">
-                <input id="googleClientIdInput" type="text" spellcheck="false" autocomplete="off" placeholder="xxxx.apps.googleusercontent.com" class="flex-1 min-w-0 rounded-lg border border-[#B8BAB0] bg-white px-2.5 py-1.5 text-[11px] font-mono text-mh-ink focus:outline-none focus:ring-2 focus:ring-mh-terracotta" />
-                <button id="btnSaveClientId" type="button" class="px-2.5 py-1.5 rounded-lg bg-mh-olive hover:bg-mh-oliveDark text-white text-[11px] font-bold cursor-pointer shrink-0">
-                  Save
-                </button>
-                <button id="btnResetClientId" type="button" title="Clear saved Client ID" class="hidden px-2.5 py-1.5 rounded-lg bg-[#EFE0D3] hover:bg-[#E7D4C3] text-mh-ink text-[11px] font-semibold cursor-pointer shrink-0">
-                  Clear
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <div class="text-[11px] font-bold uppercase tracking-wider text-mh-muted mb-1">
-                Authorized JavaScript Origin (add in Google Cloud)
-              </div>
-              <div class="flex items-center gap-1.5">
-                <code id="googleOriginDisplay" class="flex-1 min-w-0 truncate rounded-lg border border-[#D4D6CE] bg-white px-2.5 py-1.5 text-[11px] font-mono text-mh-oliveDeep"></code>
-                <button id="btnCopyOrigin" type="button" class="px-2.5 py-1.5 rounded-lg bg-mh-sage hover:bg-[#D4DAC7] text-[#23261E] text-[11px] font-bold cursor-pointer shrink-0">
-                  Copy
-                </button>
-              </div>
-            </div>
-
-            <ol class="list-decimal pl-4 space-y-1 text-[11px] text-mh-muted leading-snug">
-              <li>In <span class="font-semibold text-mh-ink">Google Cloud Console</span>, create or select a project and enable <span class="font-semibold text-mh-ink">Google Calendar API</span>.</li>
-              <li>Open <span class="font-semibold text-mh-ink">Google Auth platform</span> → <span class="font-semibold text-mh-ink">Get started</span>, set Audience to <span class="font-semibold text-mh-ink">External</span>, then add colleagues under <span class="font-semibold text-mh-ink">Audience → Test users</span> (up to 100 while unverified).</li>
-              <li>Under <span class="font-semibold text-mh-ink">Data Access</span>, add the scope <code class="font-mono text-mh-oliveDeep">https://www.googleapis.com/auth/calendar</code>.</li>
-              <li>Under <span class="font-semibold text-mh-ink">Clients → Create client</span>, choose <span class="font-semibold text-mh-ink">Web application</span>, paste the origin above into <span class="font-semibold text-mh-ink">Authorized JavaScript origins</span> (no trailing slash or repo path), leave Redirect URIs blank, then paste the new Client ID above and tap <span class="font-semibold text-mh-ink">Save</span>.</li>
-            </ol>
-          </div>
-        </details>
       </div>
 
       <!-- Modal Actions -->
@@ -417,14 +383,9 @@
     (function () {
       "use strict";
 
-      // Bumped storage key so 4h before takes effect cleanly as the default
       const LEAD_STORAGE_KEY = "mh_roster_lead_hours_v2";
       const ROSTER_STORAGE_KEY = "mh_roster_cal_saved_v1";
-      const CLEARED_STORAGE_KEY = "mh_roster_cal_cleared_v1";
-      const CREW_HEADER = "WAN ELLYAS BIN WAN ABDULLAH (2357971 | KUL | FS)";
-      // Bumped storage key so the new Client ID takes effect automatically over any cached old ID
-      const GOOGLE_CLIENT_ID_KEY = "mh_google_client_id_v2";
-      // Pre-filled MH Cal Sync OAuth Web Client ID for all crew members (editable in Sync -> Setup)
+      // Hardcoded MH Calendar OAuth Web Client ID for all crew members
       const DEFAULT_GOOGLE_CLIENT_ID = "587432907281-vta92tol9r8g1d7r5l12cbdk1er2sb1r.apps.googleusercontent.com";
       const GOOGLE_CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar";
 
@@ -513,647 +474,29 @@
         AMS: { offsetMin: 60, label: "CET" }
       };
 
-      // Pre-loaded Jan 2027 (+ Feb 1–3 spillover) iFlightCMS Crew Roster (FH 78:15 | DH 98:30)
-      // Debriefs and Days Off are excluded; Hotels are all-day Default calendar stays.
-      const DEFAULT_EVENTS = [
-        // --- Pairing 1: 156-01/02012027/C ---
-        {
-          uid: "mh-20270102-mh156-rep",
-          kind: "report",
-          calendar: "Work",
-          title: "Report: MH156 (KUL → JED)",
-          shortLabel: "Rep MH156",
-          flightNo: "MH156",
-          allDay: false,
-          reportUtc: "2027-01-02T09:30:00Z",
-          depUtc: "2027-01-02T11:00:00Z",
-          startUtc: "2027-01-02T05:30:00Z",
-          endUtc: "2027-01-02T09:30:00Z",
-          station: "KUL",
-          depStn: "KUL",
-          arrStn: "JED",
-          pairing: "156-01/02012027/C",
-          workType: "OP",
-          aircraft: "333",
-          location: "KUL Reporting Centre"
-        },
-        {
-          uid: "mh-20270102-mh156-flt",
-          kind: "flight",
-          calendar: "Roster",
-          title: "MH156 KUL → JED",
-          shortLabel: "MH156 KUL→JED",
-          flightNo: "MH156",
-          allDay: false,
-          startUtc: "2027-01-02T11:00:00Z",
-          endUtc: "2027-01-02T20:40:00Z",
-          depStn: "KUL",
-          arrStn: "JED",
-          pairing: "156-01/02012027/C",
-          workType: "OP",
-          aircraft: "333",
-          flyingHrs: "09:40",
-          dutyHrs: "11:40",
-          location: "KUL → JED"
-        },
-        {
-          uid: "mh-20270103-jed-htl-1",
-          kind: "hotel",
-          calendar: "Default",
-          title: "RADISSON BLU HOTEL (JED)",
-          shortLabel: "Radisson Blu (JED)",
-          hotelName: "RADISSON BLU HOTEL",
-          allDay: true,
-          startDateKey: "2027-01-03",
-          endDateKey: "2027-01-05",
-          checkInUtc: "2027-01-02T21:10:00Z",
-          checkOutUtc: "2027-01-04T21:10:00Z",
-          station: "JED",
-          pairing: "156-01/02012027/C",
-          location: "RADISSON BLU HOTEL, JED"
-        },
-        {
-          uid: "mh-20270104-mh157-rep",
-          kind: "report",
-          calendar: "Work",
-          title: "Report: MH157 (JED → KUL)",
-          shortLabel: "Rep MH157",
-          flightNo: "MH157",
-          allDay: false,
-          reportUtc: "2027-01-04T21:10:00Z",
-          depUtc: "2027-01-04T22:10:00Z",
-          startUtc: "2027-01-04T17:10:00Z",
-          endUtc: "2027-01-04T21:10:00Z",
-          station: "JED",
-          depStn: "JED",
-          arrStn: "KUL",
-          pairing: "156-01/02012027/C",
-          workType: "OP",
-          aircraft: "333",
-          location: "JED Airport"
-        },
-        {
-          uid: "mh-20270104-mh157-flt",
-          kind: "flight",
-          calendar: "Roster",
-          title: "MH157 JED → KUL",
-          shortLabel: "MH157 JED→KUL",
-          flightNo: "MH157",
-          allDay: false,
-          startUtc: "2027-01-04T22:10:00Z",
-          endUtc: "2027-01-05T07:10:00Z",
-          depStn: "JED",
-          arrStn: "KUL",
-          pairing: "156-01/02012027/C",
-          workType: "OP",
-          aircraft: "333",
-          flyingHrs: "09:00",
-          dutyHrs: "10:30",
-          location: "JED → KUL"
-        },
-
-        // --- Pairing 2: 847-51/07012027/C ---
-        {
-          uid: "mh-20270107-mh847-rep",
-          kind: "report",
-          calendar: "Work",
-          title: "Report: MH847 / MH846 (KUL → UPG → KUL)",
-          shortLabel: "Rep MH847",
-          flightNo: "MH847",
-          allDay: false,
-          reportUtc: "2027-01-07T20:45:00Z",
-          depUtc: "2027-01-07T22:00:00Z",
-          startUtc: "2027-01-07T16:45:00Z",
-          endUtc: "2027-01-07T20:45:00Z",
-          station: "KUL",
-          depStn: "KUL",
-          arrStn: "UPG",
-          pairing: "847-51/07012027/C",
-          workType: "OP",
-          aircraft: "73H",
-          location: "KUL Reporting Centre"
-        },
-        {
-          uid: "mh-20270107-mh847-flt",
-          kind: "flight",
-          calendar: "Roster",
-          title: "MH847 KUL → UPG",
-          shortLabel: "MH847 KUL→UPG",
-          flightNo: "MH847",
-          allDay: false,
-          startUtc: "2027-01-07T22:00:00Z",
-          endUtc: "2027-01-08T01:20:00Z",
-          depStn: "KUL",
-          arrStn: "UPG",
-          pairing: "847-51/07012027/C",
-          workType: "OP",
-          aircraft: "73H",
-          flyingHrs: "03:20",
-          dutyHrs: "09:30",
-          location: "KUL → UPG"
-        },
-        {
-          uid: "mh-20270108-mh846-flt",
-          kind: "flight",
-          calendar: "Roster",
-          title: "MH846 UPG → KUL",
-          shortLabel: "MH846 UPG→KUL",
-          flightNo: "MH846",
-          allDay: false,
-          startUtc: "2027-01-08T02:20:00Z",
-          endUtc: "2027-01-08T05:45:00Z",
-          depStn: "UPG",
-          arrStn: "KUL",
-          pairing: "847-51/07012027/C",
-          workType: "OP",
-          aircraft: "73H",
-          flyingHrs: "03:25",
-          dutyHrs: "",
-          location: "UPG → KUL"
-        },
-
-        // --- Pairing 3: 1057A-01/11012027/C ---
-        {
-          uid: "mh-20270111-mh1057-rep",
-          kind: "report",
-          calendar: "Work",
-          title: "Report: MH1057 PS (KUL → JHB)",
-          shortLabel: "Rep MH1057",
-          flightNo: "MH1057",
-          allDay: false,
-          reportUtc: "2027-01-11T08:30:00Z",
-          depUtc: "2027-01-11T09:45:00Z",
-          startUtc: "2027-01-11T04:30:00Z",
-          endUtc: "2027-01-11T08:30:00Z",
-          station: "KUL",
-          depStn: "KUL",
-          arrStn: "JHB",
-          pairing: "1057A-01/11012027/C",
-          workType: "PS",
-          aircraft: "73H",
-          location: "KUL Reporting Centre"
-        },
-        {
-          uid: "mh-20270111-mh1057-flt",
-          kind: "flight",
-          calendar: "Roster",
-          title: "MH1057 KUL → JHB (PS)",
-          shortLabel: "MH1057 KUL→JHB",
-          flightNo: "MH1057",
-          allDay: false,
-          startUtc: "2027-01-11T09:45:00Z",
-          endUtc: "2027-01-11T10:45:00Z",
-          depStn: "KUL",
-          arrStn: "JHB",
-          pairing: "1057A-01/11012027/C",
-          workType: "PS",
-          aircraft: "73H",
-          flyingHrs: "0:00",
-          dutyHrs: "02:45",
-          location: "KUL → JHB"
-        },
-        {
-          uid: "mh-20270111-jhb-htl-1",
-          kind: "hotel",
-          calendar: "Default",
-          title: "HOLIDAY INN EXPRESS & SUITES (JHB)",
-          shortLabel: "Holiday Inn (JHB)",
-          hotelName: "HOLIDAY INN EXPRESS & SUITES",
-          allDay: true,
-          startDateKey: "2027-01-11",
-          endDateKey: "2027-01-12",
-          checkInUtc: "2027-01-11T11:15:00Z",
-          checkOutUtc: "2027-01-12T05:10:00Z",
-          station: "JHB",
-          pairing: "1057A-01/11012027/C",
-          location: "HOLIDAY INN EXPRESS & SUITES, JHB"
-        },
-        {
-          uid: "mh-20270112-mh154-rep",
-          kind: "report",
-          calendar: "Work",
-          title: "Report: MH154 (JHB → JED)",
-          shortLabel: "Rep MH154",
-          flightNo: "MH154",
-          allDay: false,
-          reportUtc: "2027-01-12T05:10:00Z",
-          depUtc: "2027-01-12T06:10:00Z",
-          startUtc: "2027-01-12T01:10:00Z",
-          endUtc: "2027-01-12T05:10:00Z",
-          station: "JHB",
-          depStn: "JHB",
-          arrStn: "JED",
-          pairing: "1057A-01/11012027/C",
-          workType: "OP",
-          aircraft: "332",
-          location: "JHB Airport"
-        },
-        {
-          uid: "mh-20270112-mh154-flt",
-          kind: "flight",
-          calendar: "Roster",
-          title: "MH154 JHB → JED",
-          shortLabel: "MH154 JHB→JED",
-          flightNo: "MH154",
-          allDay: false,
-          startUtc: "2027-01-12T06:10:00Z",
-          endUtc: "2027-01-12T16:00:00Z",
-          depStn: "JHB",
-          arrStn: "JED",
-          pairing: "1057A-01/11012027/C",
-          workType: "OP",
-          aircraft: "332",
-          flyingHrs: "09:50",
-          dutyHrs: "11:20",
-          location: "JHB → JED"
-        },
-        {
-          uid: "mh-20270112-jed-htl-2",
-          kind: "hotel",
-          calendar: "Default",
-          title: "RADISSON BLU HOTEL (JED)",
-          shortLabel: "Radisson Blu (JED)",
-          hotelName: "RADISSON BLU HOTEL",
-          allDay: true,
-          startDateKey: "2027-01-12",
-          endDateKey: "2027-01-15",
-          checkInUtc: "2027-01-12T16:30:00Z",
-          checkOutUtc: "2027-01-14T21:10:00Z",
-          station: "JED",
-          pairing: "1057A-01/11012027/C",
-          location: "RADISSON BLU HOTEL, JED"
-        },
-        {
-          uid: "mh-20270114-mh157-rep",
-          kind: "report",
-          calendar: "Work",
-          title: "Report: MH157 (JED → KUL)",
-          shortLabel: "Rep MH157",
-          flightNo: "MH157",
-          allDay: false,
-          reportUtc: "2027-01-14T21:10:00Z",
-          depUtc: "2027-01-14T22:10:00Z",
-          startUtc: "2027-01-14T17:10:00Z",
-          endUtc: "2027-01-14T21:10:00Z",
-          station: "JED",
-          depStn: "JED",
-          arrStn: "KUL",
-          pairing: "1057A-01/11012027/C",
-          workType: "OP",
-          aircraft: "332",
-          location: "JED Airport"
-        },
-        {
-          uid: "mh-20270114-mh157-flt",
-          kind: "flight",
-          calendar: "Roster",
-          title: "MH157 JED → KUL",
-          shortLabel: "MH157 JED→KUL",
-          flightNo: "MH157",
-          allDay: false,
-          startUtc: "2027-01-14T22:10:00Z",
-          endUtc: "2027-01-15T07:10:00Z",
-          depStn: "JED",
-          arrStn: "KUL",
-          pairing: "1057A-01/11012027/C",
-          workType: "OP",
-          aircraft: "332",
-          flyingHrs: "09:00",
-          dutyHrs: "10:30",
-          location: "JED → KUL"
-        },
-
-        // --- Pairing 4: 847-51/19012027/C ---
-        {
-          uid: "mh-20270119-mh847-rep",
-          kind: "report",
-          calendar: "Work",
-          title: "Report: MH847 / MH846 (KUL → UPG → KUL)",
-          shortLabel: "Rep MH847",
-          flightNo: "MH847",
-          allDay: false,
-          reportUtc: "2027-01-19T20:45:00Z",
-          depUtc: "2027-01-19T22:00:00Z",
-          startUtc: "2027-01-19T16:45:00Z",
-          endUtc: "2027-01-19T20:45:00Z",
-          station: "KUL",
-          depStn: "KUL",
-          arrStn: "UPG",
-          pairing: "847-51/19012027/C",
-          workType: "OP",
-          aircraft: "73H",
-          location: "KUL Reporting Centre"
-        },
-        {
-          uid: "mh-20270119-mh847-flt",
-          kind: "flight",
-          calendar: "Roster",
-          title: "MH847 KUL → UPG",
-          shortLabel: "MH847 KUL→UPG",
-          flightNo: "MH847",
-          allDay: false,
-          startUtc: "2027-01-19T22:00:00Z",
-          endUtc: "2027-01-20T01:20:00Z",
-          depStn: "KUL",
-          arrStn: "UPG",
-          pairing: "847-51/19012027/C",
-          workType: "OP",
-          aircraft: "73H",
-          flyingHrs: "03:20",
-          dutyHrs: "09:30",
-          location: "KUL → UPG"
-        },
-        {
-          uid: "mh-20270120-mh846-flt",
-          kind: "flight",
-          calendar: "Roster",
-          title: "MH846 UPG → KUL",
-          shortLabel: "MH846 UPG→KUL",
-          flightNo: "MH846",
-          allDay: false,
-          startUtc: "2027-01-20T02:20:00Z",
-          endUtc: "2027-01-20T05:45:00Z",
-          depStn: "UPG",
-          arrStn: "KUL",
-          pairing: "847-51/19012027/C",
-          workType: "OP",
-          aircraft: "73H",
-          flyingHrs: "03:25",
-          dutyHrs: "",
-          location: "UPG → KUL"
-        },
-
-        // --- Pairing 5: 158-01/24012027/C ---
-        {
-          uid: "mh-20270124-mh158-rep",
-          kind: "report",
-          calendar: "Work",
-          title: "Report: MH158 (KUL → MED)",
-          shortLabel: "Rep MH158",
-          flightNo: "MH158",
-          allDay: false,
-          reportUtc: "2027-01-24T06:05:00Z",
-          depUtc: "2027-01-24T07:35:00Z",
-          startUtc: "2027-01-24T02:05:00Z",
-          endUtc: "2027-01-24T06:05:00Z",
-          station: "KUL",
-          depStn: "KUL",
-          arrStn: "MED",
-          pairing: "158-01/24012027/C",
-          workType: "OP",
-          aircraft: "333",
-          location: "KUL Reporting Centre"
-        },
-        {
-          uid: "mh-20270124-mh158-flt",
-          kind: "flight",
-          calendar: "Roster",
-          title: "MH158 KUL → MED",
-          shortLabel: "MH158 KUL→MED",
-          flightNo: "MH158",
-          allDay: false,
-          startUtc: "2027-01-24T07:35:00Z",
-          endUtc: "2027-01-24T16:50:00Z",
-          depStn: "KUL",
-          arrStn: "MED",
-          pairing: "158-01/24012027/C",
-          workType: "OP",
-          aircraft: "333",
-          flyingHrs: "09:15",
-          dutyHrs: "11:15",
-          location: "KUL → MED"
-        },
-        {
-          uid: "mh-20270124-med-htl-1",
-          kind: "hotel",
-          calendar: "Default",
-          title: "CROWNE PLAZA HOTEL (MED)",
-          shortLabel: "Crowne Plaza (MED)",
-          hotelName: "CROWNE PLAZA HOTEL",
-          allDay: true,
-          startDateKey: "2027-01-24",
-          endDateKey: "2027-01-26",
-          checkInUtc: "2027-01-24T17:20:00Z",
-          checkOutUtc: "2027-01-26T17:30:00Z",
-          station: "MED",
-          pairing: "158-01/24012027/C",
-          location: "CROWNE PLAZA HOTEL, MED"
-        },
-        {
-          uid: "mh-20270126-mh159-rep",
-          kind: "report",
-          calendar: "Work",
-          title: "Report: MH159 (MED → KUL)",
-          shortLabel: "Rep MH159",
-          flightNo: "MH159",
-          allDay: false,
-          reportUtc: "2027-01-26T17:30:00Z",
-          depUtc: "2027-01-26T18:30:00Z",
-          startUtc: "2027-01-26T13:30:00Z",
-          endUtc: "2027-01-26T17:30:00Z",
-          station: "MED",
-          depStn: "MED",
-          arrStn: "KUL",
-          pairing: "158-01/24012027/C",
-          workType: "OP",
-          aircraft: "333",
-          location: "MED Airport"
-        },
-        {
-          uid: "mh-20270126-mh159-flt",
-          kind: "flight",
-          calendar: "Roster",
-          title: "MH159 MED → KUL",
-          shortLabel: "MH159 MED→KUL",
-          flightNo: "MH159",
-          allDay: false,
-          startUtc: "2027-01-26T18:30:00Z",
-          endUtc: "2027-01-27T03:15:00Z",
-          depStn: "MED",
-          arrStn: "KUL",
-          pairing: "158-01/24012027/C",
-          workType: "OP",
-          aircraft: "333",
-          flyingHrs: "08:45",
-          dutyHrs: "10:15",
-          location: "MED → KUL"
-        },
-
-        // --- Pairing 6: 158-01/30012027/C (+ Feb 1–3 spillover) ---
-        {
-          uid: "mh-20270130-mh158-rep",
-          kind: "report",
-          calendar: "Work",
-          title: "Report: MH158 (KUL → MED)",
-          shortLabel: "Rep MH158",
-          flightNo: "MH158",
-          allDay: false,
-          reportUtc: "2027-01-30T06:05:00Z",
-          depUtc: "2027-01-30T07:35:00Z",
-          startUtc: "2027-01-30T02:05:00Z",
-          endUtc: "2027-01-30T06:05:00Z",
-          station: "KUL",
-          depStn: "KUL",
-          arrStn: "MED",
-          pairing: "158-01/30012027/C",
-          workType: "OP",
-          aircraft: "333",
-          location: "KUL Reporting Centre"
-        },
-        {
-          uid: "mh-20270130-mh158-flt",
-          kind: "flight",
-          calendar: "Roster",
-          title: "MH158 KUL → MED",
-          shortLabel: "MH158 KUL→MED",
-          flightNo: "MH158",
-          allDay: false,
-          startUtc: "2027-01-30T07:35:00Z",
-          endUtc: "2027-01-30T16:50:00Z",
-          depStn: "KUL",
-          arrStn: "MED",
-          pairing: "158-01/30012027/C",
-          workType: "OP",
-          aircraft: "333",
-          flyingHrs: "09:15",
-          dutyHrs: "11:15",
-          location: "KUL → MED"
-        },
-        {
-          uid: "mh-20270130-med-htl-2",
-          kind: "hotel",
-          calendar: "Default",
-          title: "CROWNE PLAZA HOTEL (MED)",
-          shortLabel: "Crowne Plaza (MED)",
-          hotelName: "CROWNE PLAZA HOTEL",
-          allDay: true,
-          startDateKey: "2027-01-30",
-          endDateKey: "2027-02-01",
-          checkInUtc: "2027-01-30T17:20:00Z",
-          checkOutUtc: "2027-02-01T17:20:00Z",
-          station: "MED",
-          pairing: "158-01/30012027/C",
-          location: "CROWNE PLAZA HOTEL, MED"
-        },
-        {
-          uid: "mh-20270201-mh289-rep",
-          kind: "report",
-          calendar: "Work",
-          title: "Report: MH289 (MED → JHB)",
-          shortLabel: "Rep MH289",
-          flightNo: "MH289",
-          allDay: false,
-          reportUtc: "2027-02-01T17:20:00Z",
-          depUtc: "2027-02-01T18:20:00Z",
-          startUtc: "2027-02-01T13:20:00Z",
-          endUtc: "2027-02-01T17:20:00Z",
-          station: "MED",
-          depStn: "MED",
-          arrStn: "JHB",
-          pairing: "158-01/30012027/C",
-          workType: "OP",
-          aircraft: "332",
-          location: "MED Airport"
-        },
-        {
-          uid: "mh-20270201-mh289-flt",
-          kind: "flight",
-          calendar: "Roster",
-          title: "MH289 MED → JHB",
-          shortLabel: "MH289 MED→JHB",
-          flightNo: "MH289",
-          allDay: false,
-          startUtc: "2027-02-01T18:20:00Z",
-          endUtc: "2027-02-02T03:00:00Z",
-          depStn: "MED",
-          arrStn: "JHB",
-          pairing: "158-01/30012027/C",
-          workType: "OP",
-          aircraft: "332",
-          flyingHrs: "0:00",
-          dutyHrs: "10:10",
-          location: "MED → JHB"
-        },
-        {
-          uid: "mh-20270202-jhb-htl-2",
-          kind: "hotel",
-          calendar: "Default",
-          title: "HOLIDAY INN EXPRESS & SUITES (JHB)",
-          shortLabel: "Holiday Inn (JHB)",
-          hotelName: "HOLIDAY INN EXPRESS & SUITES",
-          allDay: true,
-          startDateKey: "2027-02-02",
-          endDateKey: "2027-02-03",
-          checkInUtc: "2027-02-02T03:30:00Z",
-          checkOutUtc: "2027-02-03T01:10:00Z",
-          station: "JHB",
-          pairing: "158-01/30012027/C",
-          location: "HOLIDAY INN EXPRESS & SUITES, JHB"
-        },
-        {
-          uid: "mh-20270203-mh1038-rep",
-          kind: "report",
-          calendar: "Work",
-          title: "Report: MH1038 PS (JHB → KUL)",
-          shortLabel: "Rep MH1038",
-          flightNo: "MH1038",
-          allDay: false,
-          reportUtc: "2027-02-03T01:10:00Z",
-          depUtc: "2027-02-03T02:10:00Z",
-          startUtc: "2027-02-02T21:10:00Z",
-          endUtc: "2027-02-03T01:10:00Z",
-          station: "JHB",
-          depStn: "JHB",
-          arrStn: "KUL",
-          pairing: "158-01/30012027/C",
-          workType: "PS",
-          aircraft: "73H",
-          location: "JHB Airport"
-        },
-        {
-          uid: "mh-20270203-mh1038-flt",
-          kind: "flight",
-          calendar: "Roster",
-          title: "MH1038 JHB → KUL (PS)",
-          shortLabel: "MH1038 JHB→KUL",
-          flightNo: "MH1038",
-          allDay: false,
-          startUtc: "2027-02-03T02:10:00Z",
-          endUtc: "2027-02-03T03:15:00Z",
-          depStn: "JHB",
-          arrStn: "KUL",
-          pairing: "158-01/30012027/C",
-          workType: "PS",
-          aircraft: "73H",
-          flyingHrs: "0:00",
-          dutyHrs: "02:35",
-          location: "JHB → KUL"
-        }
-      ];
-
       // ------------------------------------------------------------------
-      // STATE
+      // STATE (starts blank until the user uploads or shares a roster file)
       // ------------------------------------------------------------------
       const state = {
         view: "calendar",
         leadHours: loadLeadHours(),
-        crewName: "WAN ELLYAS BIN WAN ABDULLAH",
-        crewMeta: "2357971 • KUL • FS",
-        crewHeader: CREW_HEADER,
-        periodLabel: "Jan 2027",
-        periodSlug: "Jan2027",
-        calendarHeading: { main: "JANUARY", year: "2027", extra: "(+ Feb 1–3)" },
-        gridStartUtc: "2026-12-28T00:00:00Z",
-        gridEndUtc: "2027-02-07T00:00:00Z",
+        crewName: "",
+        crewMeta: "",
+        crewHeader: "Crew",
+        periodLabel: "",
+        periodSlug: "",
+        calendarHeading: { main: "", year: "", extra: "" },
+        gridStartUtc: "",
+        gridEndUtc: "",
         targetMonthIdx: 0,
-        events: DEFAULT_EVENTS.slice()
+        events: []
       };
 
       let toastTimer = null;
 
       // In-memory Google OAuth & Calendar API sync state (tokens are never stored on disk)
       const googleState = {
-        clientId: loadGoogleClientId(),
+        clientId: DEFAULT_GOOGLE_CLIENT_ID,
         accessToken: "",
         expiresAt: 0,
         userEmail: "",
@@ -1331,7 +674,7 @@
         }
       }
 
-      // Persist the last uploaded roster on-device so the installed PWA works offline
+      // Persist the user's uploaded roster on-device so the installed PWA works offline
       function saveRosterState() {
         try {
           const payload = {
@@ -1346,19 +689,18 @@
             targetMonthIdx: state.targetMonthIdx,
             events: state.events
           };
-          localStorage.removeItem(CLEARED_STORAGE_KEY);
           localStorage.setItem(ROSTER_STORAGE_KEY, JSON.stringify(payload));
         } catch (err) {
           // Ignore quota or sandbox restrictions
         }
       }
 
-      // Reset app state to an empty current-month grid (used by Clear button)
+      // Reset app state to an empty current-month grid
       function applyEmptyRosterState() {
         const nowMyt = formatWithOffset(new Date().toISOString(), 480);
         const bounds = computeGridBounds([], nowMyt.year, nowMyt.monthIdx);
-        state.crewName = "No roster loaded";
-        state.crewMeta = "Tap Upload to load";
+        state.crewName = "";
+        state.crewMeta = "";
         state.crewHeader = "Crew";
         state.periodLabel = MONTHS_SHORT[nowMyt.monthIdx] + " " + nowMyt.year;
         state.periodSlug = MONTHS_SHORT[nowMyt.monthIdx] + nowMyt.year;
@@ -1376,28 +718,23 @@
         }
         try {
           localStorage.removeItem(ROSTER_STORAGE_KEY);
-          localStorage.setItem(CLEARED_STORAGE_KEY, "1");
         } catch (err) {
           // Ignore storage restrictions
         }
         applyEmptyRosterState();
         renderAll();
-        showToast("Roster cleared — tap Upload to load a new file.");
+        showToast("Roster cleared.");
       }
 
       function loadSavedRosterState() {
         try {
-          if (localStorage.getItem(CLEARED_STORAGE_KEY) === "1") {
-            applyEmptyRosterState();
-            return;
-          }
           const raw = localStorage.getItem(ROSTER_STORAGE_KEY);
           if (!raw) return;
           const saved = JSON.parse(raw);
           if (saved && Array.isArray(saved.events) && saved.events.length > 0) {
-            state.crewName = saved.crewName || state.crewName;
-            state.crewMeta = saved.crewMeta || state.crewMeta;
-            state.crewHeader = saved.crewHeader || state.crewHeader;
+            state.crewName = saved.crewName || "";
+            state.crewMeta = saved.crewMeta || "";
+            state.crewHeader = saved.crewHeader || "Crew";
             state.periodLabel = saved.periodLabel || state.periodLabel;
             state.periodSlug = saved.periodSlug || state.periodSlug;
             state.calendarHeading = saved.calendarHeading || state.calendarHeading;
@@ -1499,9 +836,27 @@
       }
 
       function renderHeaderAndTiles(events) {
-        $("headerTitle").textContent = "Crew Roster — " + state.periodLabel;
-        $("headerMeta").textContent = state.crewMeta;
-        $("headerCrewName").textContent = state.crewName;
+        const hasEvents = events.length > 0;
+        $("emptyUploadZone").classList.toggle("hidden", hasEvents);
+
+        $("headerTitle").textContent = hasEvents
+          ? ("Crew Roster — " + state.periodLabel)
+          : "MH Calendar";
+
+        const metaEl = $("headerMeta");
+        if (hasEvents && state.crewMeta) {
+          metaEl.textContent = state.crewMeta;
+          metaEl.classList.remove("hidden");
+        } else {
+          metaEl.textContent = "";
+          metaEl.classList.add("hidden");
+        }
+
+        $("headerCrewName").textContent = hasEvents
+          ? (state.crewName || "Crew Roster")
+          : "Upload your roster to begin";
+
+        $("btnClearRoster").classList.toggle("opacity-60", !hasEvents);
 
         let flights = 0;
         let reports = 0;
@@ -1556,11 +911,10 @@
         const todayKey = getTodayMytKey();
         const html = [];
 
-        // Show an empty-state prompt on narrow screens where blank day cells are hidden
         if (events.length === 0) {
           html.push(
-            '<div class="md:hidden col-span-full rounded-xl border border-dashed border-[#B5927E]/60 bg-[#FAF8F5] px-4 py-8 text-center text-sm font-semibold text-mh-muted">' +
-              "No roster loaded — tap Upload or drop an .xlsx, .xls, or .csv file." +
+            '<div class="md:hidden col-span-full rounded-xl bg-[#FAF9F6] border border-[#E0E2DA] px-4 py-6 text-center text-xs font-semibold text-mh-muted">' +
+              "No events scheduled for this month yet." +
             "</div>"
           );
         }
@@ -1663,7 +1017,7 @@
         if (events.length === 0) {
           $("eventTableBody").innerHTML =
             '<tr><td colspan="6" class="px-4 py-8 text-center text-sm font-semibold text-mh-muted">' +
-            "No roster loaded — tap Upload or drop an .xlsx, .xls, or .csv file." +
+            "No events yet — upload an .xlsx, .xls, or .csv roster file above." +
             "</td></tr>";
           return;
         }
@@ -1748,7 +1102,7 @@
       }
 
       // ------------------------------------------------------------------
-      // EXPORT BUILDERS (.ics, Google Apps Script)
+      // EXPORT BUILDER (.ics)
       // ------------------------------------------------------------------
       function toIcsUtc(isoUtc) {
         const d = new Date(isoUtc);
@@ -1845,7 +1199,7 @@
         const lines = [
           "BEGIN:VCALENDAR",
           "VERSION:2.0",
-          "PRODID:-//MH Cal Sync//Crew Roster Importer//EN",
+          "PRODID:-//MH Calendar//Crew Roster Importer//EN",
           "CALSCALE:GREGORIAN",
           "METHOD:PUBLISH",
           "X-WR-CALNAME:MH Crew Roster (" + escapeIcsText(state.periodLabel) + ")",
@@ -1854,7 +1208,7 @@
 
         events.forEach(function (ev) {
           lines.push("BEGIN:VEVENT");
-          lines.push("UID:" + ev.uid + "@mh-cal-sync");
+          lines.push("UID:" + ev.uid + "@mh-calendar");
           lines.push("DTSTAMP:" + stamp);
           lines.push("SUMMARY:" + escapeIcsText(ev.title));
           lines.push("CATEGORIES:" + escapeIcsText(ev.calendar));
@@ -1880,9 +1234,7 @@
       }
 
       // ------------------------------------------------------------------
-      // DOWNLOAD, CLIPBOARD & GOOGLE CALENDAR API SYNC HELPERS
-      // ------------------------------------------------------------------
-      // DOWNLOAD, CLIPBOARD & SHARE HELPERS
+      // DOWNLOAD & GOOGLE CALENDAR API SYNC HELPERS
       // ------------------------------------------------------------------
       function downloadFile(content, filename, mimeType) {
         try {
@@ -1898,69 +1250,6 @@
           showToast("Downloaded " + filename);
         } catch (err) {
           showToast("Download blocked in preview — open the app in a browser tab.");
-        }
-      }
-
-      // Safe clipboard helper using document.execCommand('copy') for iFrame compatibility
-      function copyTextSafe(text, textareaEl) {
-        return new Promise(function (resolve) {
-          try {
-            if (textareaEl) {
-              textareaEl.focus();
-              textareaEl.select();
-              textareaEl.setSelectionRange(0, text.length);
-              if (document.execCommand("copy")) {
-                resolve(true);
-                return;
-              }
-            } else {
-              const tmp = document.createElement("textarea");
-              tmp.value = text;
-              tmp.setAttribute("readonly", "");
-              tmp.style.position = "fixed";
-              tmp.style.left = "-9999px";
-              document.body.appendChild(tmp);
-              tmp.select();
-              const ok = document.execCommand("copy");
-              document.body.removeChild(tmp);
-              if (ok) {
-                resolve(true);
-                return;
-              }
-            }
-          } catch (err) {
-            // Fall through to navigator.clipboard
-          }
-          if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-            navigator.clipboard.writeText(text).then(
-              function () { resolve(true); },
-              function () { resolve(false); }
-            );
-          } else {
-            resolve(false);
-          }
-        });
-      }
-
-      function loadGoogleClientId() {
-        try {
-          const saved = localStorage.getItem(GOOGLE_CLIENT_ID_KEY);
-          if (saved && saved.trim()) return saved.trim();
-        } catch (err) {
-          // Ignore storage restrictions
-        }
-        return DEFAULT_GOOGLE_CLIENT_ID;
-      }
-
-      function saveGoogleClientId(clientId) {
-        try {
-          if (clientId && clientId !== DEFAULT_GOOGLE_CLIENT_ID) {
-            localStorage.setItem(GOOGLE_CLIENT_ID_KEY, clientId);
-          } else {
-            localStorage.removeItem(GOOGLE_CLIENT_ID_KEY);
-          }
-        } catch (err) {
-          // Ignore storage restrictions
         }
       }
 
@@ -2055,14 +1344,9 @@
         $("googleSyncMeta").textContent =
           "Roster (" + flights + ") • Work (" + reports + (state.leadHours > 0 ? ", -" + state.leadHours + "h" : ", Exact") + ") • Default (" + hotels + " all-day)";
 
-        $("googleClientIdInput").value = googleState.clientId;
-        $("googleOriginDisplay").textContent =
-          isGoogleOriginSupported() ? location.origin : "Host on HTTPS / GitHub Pages first";
-
         const hasClientId = Boolean(googleState.clientId && googleState.clientId.indexOf(".apps.googleusercontent.com") !== -1);
         const connected = hasValidGoogleToken();
         $("btnGoogleSignOut").classList.toggle("hidden", !connected);
-        $("btnResetClientId").classList.toggle("hidden", !googleState.clientId);
 
         const actionBtn = $("btnGoogleAction");
         actionBtn.disabled = googleState.syncing;
@@ -2077,10 +1361,11 @@
 
         if (!googleState.syncing) {
           if (!hasClientId) {
-            setGoogleStatus("No OAuth Client ID set yet. Paste your new Client ID under Setup below and tap Save.");
-            $("googleSetupDetails").open = true;
+            setGoogleStatus("No Google OAuth Client ID is configured in index.html.");
           } else if (!isGoogleOriginSupported()) {
             setGoogleStatus("Google Sign-In requires HTTPS (like your GitHub Pages URL) or localhost. Use .ics if testing in Preview.");
+          } else if (events.length === 0) {
+            setGoogleStatus("Upload a roster file first, then sign in once to sync Roster, Work, and Default calendars automatically.");
           } else if (connected) {
             setGoogleStatus("Signed in" + (googleState.userEmail ? " as " + googleState.userEmail : "") + ". Tap Sync Now to push " + events.length + " events.");
           } else {
@@ -2094,7 +1379,7 @@
       function getOrInitTokenClient() {
         const cid = googleState.clientId.trim();
         if (!cid || cid.indexOf(".apps.googleusercontent.com") === -1) {
-          throw new Error("Enter a valid Google OAuth Client ID (ending in .apps.googleusercontent.com) under Setup.");
+          throw new Error("Google OAuth Client ID is missing or invalid in index.html.");
         }
         if (googleState.tokenClient && googleState.tokenClientIdUsed === cid) {
           return googleState.tokenClient;
@@ -2125,7 +1410,7 @@
             } else if (type === "popup_failed_to_open") {
               setGoogleError("Popup was blocked by the browser. Allow popups for this site and tap Sign in & Sync again.");
             } else {
-              setGoogleError("Could not start Google Sign-In (" + (type || "unknown error") + "). Verify your Authorized JavaScript origin under Setup.");
+              setGoogleError("Could not start Google Sign-In (" + (type || "unknown error") + "). Verify your Authorized JavaScript origin in Google Cloud Console.");
             }
           }
         });
@@ -2159,8 +1444,7 @@
           return;
         }
         if (!googleState.clientId || googleState.clientId.indexOf(".apps.googleusercontent.com") === -1) {
-          setGoogleError("Paste your new Google OAuth Client ID under Setup and tap Save first.");
-          $("googleSetupDetails").open = true;
+          setGoogleError("Google OAuth Client ID is missing or invalid in index.html.");
           return;
         }
         if (!isGoogleOriginSupported()) {
@@ -2196,7 +1480,6 @@
           client.requestAccessToken({ prompt: "" });
         } catch (err) {
           setGoogleError(err && err.message ? err.message : "Unable to initialize Google Sign-In.");
-          $("googleSetupDetails").open = true;
         }
       }
 
@@ -2317,8 +1600,8 @@
           });
         }
 
-        let rosterCal = findWritable("Roster");
-        let workCal = findWritable("Work");
+        const rosterCal = findWritable("Roster");
+        const workCal = findWritable("Work");
 
         const rosterId = rosterCal ? rosterCal.id : await createNamedCalendar("Roster", "#686D5A");
         const workId = workCal ? workCal.id : await createNamedCalendar("Work", "#C48E76");
@@ -2369,7 +1652,7 @@
           extendedProperties: {
             private: {
               rosterUid: ev.uid,
-              source: "mh-cal-sync"
+              source: "mh-calendar"
             }
           }
         };
@@ -2649,7 +1932,7 @@
           const line = (rows[r] || []).map(function (c) { return String(c || "").trim(); });
           const joined = line.filter(Boolean).join(" ");
 
-          if (!periodMonthIdx && periodMonthIdx !== 0) {
+          if (periodMonthIdx === null) {
             const pm = joined.match(/(\d{1,2})[-\s]([A-Za-z]{3})[-\s](\d{4})\s+to\s+(\d{1,2})[-\s]([A-Za-z]{3})[-\s](\d{4})/i);
             if (pm && MONTH_MAP[pm[2].toUpperCase()] !== undefined) {
               periodMonthIdx = MONTH_MAP[pm[2].toUpperCase()];
@@ -2725,7 +2008,7 @@
           if (SKIP_CODES[itemCode] || SKIP_CODES[pairingCell.toUpperCase()]) continue;
           if (!lastDate) continue;
 
-          // Match Malaysia Airlines flight sectors (e.g. MH156, MH1057)
+          // Match airline flight sectors (e.g. MH156, MH1057)
           const isFlight = /^[A-Z]{2}\d{1,4}[A-Z]?$/.test(itemCode);
           if (!isFlight) continue;
 
@@ -2785,7 +2068,6 @@
           }
 
           if (repUtc) {
-            const stInfo = getStationInfo(dep.stn || "KUL");
             const leadMs = state.leadHours * 3600000;
             const repMs = new Date(repUtc).getTime();
             extracted.push({
@@ -2808,7 +2090,6 @@
               aircraft: aircraft,
               location: (dep.stn || "KUL") + (dep.stn === "KUL" ? " Reporting Centre" : " Airport")
             });
-            void stInfo;
           }
 
           extracted.push({
@@ -2877,9 +2158,9 @@
 
         const bounds = computeGridBounds(extracted, periodYear, periodMonthIdx);
         return {
-          crewName: crewName || state.crewName,
-          crewMeta: crewMeta || state.crewMeta,
-          crewHeader: crewName ? (crewName + (crewMeta ? " (" + crewMeta.replace(/ • /g, " | ") + ")" : "")) : state.crewHeader,
+          crewName: crewName || "Crew Roster",
+          crewMeta: crewMeta || "KUL",
+          crewHeader: crewName ? (crewName + (crewMeta ? " (" + crewMeta.replace(/ • /g, " | ") + ")" : "")) : "Crew",
           periodLabel: MONTHS_SHORT[periodMonthIdx] + " " + periodYear,
           periodSlug: MONTHS_SHORT[periodMonthIdx] + periodYear,
           calendarHeading: bounds.heading,
@@ -2935,6 +2216,14 @@
       // ------------------------------------------------------------------
       // EVENT BINDING & PWA STARTUP
       // ------------------------------------------------------------------
+      function triggerFilePicker() {
+        const input = $("rosterFileInput");
+        if (input) {
+          input.value = "";
+          input.click();
+        }
+      }
+
       function bindEvents() {
         // View switcher (Grid / Table)
         $("btnViewCalendar").addEventListener("click", function () {
@@ -2946,14 +2235,9 @@
           updateViewTabs();
         });
 
-        // Upload button & hidden file picker
-        $("btnOpenFile").addEventListener("click", function () {
-          const input = $("rosterFileInput");
-          if (input) {
-            input.value = "";
-            input.click();
-          }
-        });
+        // Upload button, empty-state drop zone & hidden file picker
+        $("btnOpenFile").addEventListener("click", triggerFilePicker);
+        $("emptyUploadZone").addEventListener("click", triggerFilePicker);
         $("rosterFileInput").addEventListener("change", function (e) {
           const file = e.target && e.target.files ? e.target.files[0] : null;
           if (file) handleRosterFile(file);
@@ -2985,42 +2269,6 @@
         });
         $("btnGoogleAction").addEventListener("click", handleGoogleActionClick);
         $("btnGoogleSignOut").addEventListener("click", handleGoogleSignOut);
-        $("btnSaveClientId").addEventListener("click", function () {
-          const val = $("googleClientIdInput").value.trim();
-          if (!val || val.indexOf(".apps.googleusercontent.com") === -1) {
-            setGoogleError("Client ID should end with .apps.googleusercontent.com");
-            return;
-          }
-          googleState.clientId = val;
-          googleState.tokenClient = null;
-          googleState.tokenClientIdUsed = "";
-          googleState.accessToken = "";
-          googleState.expiresAt = 0;
-          saveGoogleClientId(val);
-          setGoogleError("");
-          updateGoogleModalUi();
-          showToast("Saved OAuth Client ID");
-        });
-        $("btnResetClientId").addEventListener("click", function () {
-          googleState.clientId = DEFAULT_GOOGLE_CLIENT_ID;
-          googleState.tokenClient = null;
-          googleState.tokenClientIdUsed = "";
-          googleState.accessToken = "";
-          googleState.expiresAt = 0;
-          saveGoogleClientId(DEFAULT_GOOGLE_CLIENT_ID);
-          setGoogleError("");
-          updateGoogleModalUi();
-          showToast(DEFAULT_GOOGLE_CLIENT_ID ? "Reset to default Client ID" : "Cleared saved Client ID");
-        });
-        $("btnCopyOrigin").addEventListener("click", function () {
-          if (!isGoogleOriginSupported()) {
-            showToast("Host this app on HTTPS first to get a valid origin.");
-            return;
-          }
-          copyTextSafe(location.origin, null).then(function (ok) {
-            showToast(ok ? "Copied " + location.origin : "Copy failed — select the origin manually");
-          });
-        });
         window.addEventListener("keydown", function (e) {
           if (e.key === "Escape") {
             const modal = $("googleSyncModal");
@@ -3133,6 +2381,7 @@
 
       function initApp() {
         try {
+          applyEmptyRosterState();
           bindEvents();
           loadSavedRosterState();
           renderAll();
