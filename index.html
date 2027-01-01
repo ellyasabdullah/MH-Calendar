@@ -47,6 +47,10 @@
               terracottaDark: "#A9735B",
               terracottaSoft: "#FBF1EB",
               terracottaBorder: "#DFBFA9",
+              taupe: "#8A7968",
+              taupeDark: "#5B5347",
+              taupeSoft: "#F3EFEA",
+              taupeBorder: "#D4C9BC",
               sage: "#B8BDAF",
               sageHover: "#C7CBC0",
               ink: "#2E3127",
@@ -245,7 +249,7 @@
       <div class="rounded-xl bg-mh-peachLight/95 border border-mh-terracottaBorder px-3 py-2 shadow-sm flex items-center justify-between gap-2">
         <div class="min-w-0">
           <div class="text-[11px] font-bold text-mh-terracottaDark uppercase tracking-wide truncate">Reporting</div>
-          <div id="tileReportingSub" class="text-[10px] text-mh-muted truncate">Work</div>
+          <div id="tileReportingSub" class="text-[10px] text-mh-muted truncate">Sign-On</div>
         </div>
         <div id="tileReportingCount" class="text-lg sm:text-xl font-extrabold text-mh-terracottaDark tabular-nums leading-none">0</div>
       </div>
@@ -271,7 +275,7 @@
         Drop your <span class="font-extrabold">MH Roster Excel / CSV</span> here, or tap to upload.
       </p>
       <p class="text-[11px] sm:text-xs text-mh-muted mt-1">
-        Saved offline on this device • Flights → Roster, Reporting &amp; DO# → Work, Hotels → Default (all day).
+        Saved offline on this device • Flights → Roster, Reporting → Sign-On, DO# → Work, Hotels → Default (all day).
       </p>
     </section>
 
@@ -296,7 +300,11 @@
           </span>
           <span class="inline-flex items-center gap-1.5">
             <span class="w-2.5 h-2.5 rounded-sm bg-mh-terracotta shrink-0"></span>
-            Reporting &amp; DO# (Work)
+            Reporting (Sign-On)
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-sm bg-mh-taupeSoft border border-dashed border-mh-taupe shrink-0"></span>
+            DO# (Work)
           </span>
           <span class="inline-flex items-center gap-1.5">
             <span class="w-2.5 h-2.5 rounded-sm bg-mh-peachTint border border-mh-terracottaBorder shrink-0"></span>
@@ -354,7 +362,7 @@
     aria-labelledby="googleSyncModalTitle"
     class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]"
   >
-    <div class="w-full max-w-md rounded-2xl bg-white border border-[#B5927E]/50 shadow-2xl overflow-hidden">
+    <div class="w-full max-w-lg rounded-2xl bg-white border border-[#B5927E]/50 shadow-2xl overflow-hidden">
       <div class="bg-mh-olive text-white px-5 py-3.5 flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5">
           <div class="w-7 h-7 rounded-md border border-white/30 bg-white/10 flex items-center justify-center text-[10px] font-extrabold">
@@ -375,17 +383,22 @@
       </div>
 
       <div class="p-5 space-y-4">
-        <!-- Target Calendar Breakdown -->
-        <div class="grid grid-cols-3 gap-2">
+        <!-- Target Calendar Breakdown (4 calendars: Roster, Sign-On, Work, Default) -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <div class="rounded-xl bg-mh-oliveSoft border border-mh-oliveBorder p-2.5 text-center">
             <div class="text-[10px] font-bold uppercase tracking-wide text-mh-oliveDeep">Roster</div>
             <div id="syncCountRoster" class="text-lg font-extrabold text-mh-olive tabular-nums">0</div>
             <div class="text-[10px] text-mh-muted">Flights</div>
           </div>
           <div class="rounded-xl bg-mh-terracottaSoft border border-mh-terracottaBorder p-2.5 text-center">
-            <div class="text-[10px] font-bold uppercase tracking-wide text-mh-terracottaDark">Work</div>
-            <div id="syncCountWork" class="text-lg font-extrabold text-mh-terracottaDark tabular-nums">0</div>
-            <div id="syncWorkLeadTag" class="text-[10px] text-mh-muted">Rep (-4h)</div>
+            <div class="text-[10px] font-bold uppercase tracking-wide text-mh-terracottaDark">Sign-On</div>
+            <div id="syncCountSignOn" class="text-lg font-extrabold text-mh-terracottaDark tabular-nums">0</div>
+            <div id="syncSignOnLeadTag" class="text-[10px] text-mh-muted">Rep (-4h)</div>
+          </div>
+          <div class="rounded-xl bg-mh-taupeSoft border border-mh-taupeBorder p-2.5 text-center">
+            <div class="text-[10px] font-bold uppercase tracking-wide text-mh-taupeDark">Work</div>
+            <div id="syncCountWork" class="text-lg font-extrabold text-mh-taupeDark tabular-nums">0</div>
+            <div class="text-[10px] text-mh-muted">DO# (all day)</div>
           </div>
           <div class="rounded-xl bg-mh-peachTint border border-[#DFBFA9] p-2.5 text-center">
             <div class="text-[10px] font-bold uppercase tracking-wide text-[#8A5A42]">Default</div>
@@ -407,7 +420,7 @@
 
         <!-- Status / Error / Progress -->
         <div id="googleStatusBox" class="rounded-xl bg-mh-peachTint border border-[#E5CCB9] px-3.5 py-2.5 text-xs font-medium text-mh-ink">
-          Sign in with Google to automatically create/update Roster, Work, and all-day Default hotel events.
+          Sign in with Google to automatically create/update Roster, Sign-On, Work, and all-day Default hotel events.
         </div>
 
         <div id="googleErrorBox" class="hidden rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs font-medium text-red-900 break-words"></div>
@@ -612,7 +625,6 @@
 
       const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
       const MONTHS_FULL = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
-      const DAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
       const MONTH_MAP = {
         JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5,
         JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11
@@ -1015,7 +1027,24 @@
               state.targetMonthIdx = saved.targetMonthIdx;
             }
             if (Array.isArray(saved.rawRows)) state.rawRows = saved.rawRows;
-            state.events = saved.events;
+
+            // Automatically migrate any previously cached reporting events from "Work" -> "Sign-On"
+            let migrated = false;
+            state.events = saved.events.map(function (ev) {
+              if (ev && ev.type === "reporting" && ev.calendar !== "Sign-On") {
+                migrated = true;
+                const updated = Object.assign({}, ev, { calendar: "Sign-On" });
+                if (updated.baseDescription) {
+                  updated.baseDescription = String(updated.baseDescription).replace(/Calendar:\s*Work\b/g, "Calendar: Sign-On");
+                }
+                if (updated.description) {
+                  updated.description = String(updated.description).replace(/Calendar:\s*Work\b/g, "Calendar: Sign-On");
+                }
+                return updated;
+              }
+              return ev;
+            });
+            if (migrated) saveRosterState();
           }
         } catch (err) {
           // Ignore corrupt or unavailable storage
@@ -1057,9 +1086,12 @@
         const startUtc = new Date(startMs).toISOString();
         const endUtc = new Date(endMs).toISOString();
         const descParts = [leadDesc];
-        if (ev.baseDescription) descParts.push(ev.baseDescription);
+        if (ev.baseDescription) {
+          descParts.push(String(ev.baseDescription).replace(/Calendar:\s*Work\b/g, "Calendar: Sign-On"));
+        }
 
         return Object.assign({}, ev, {
+          calendar: "Sign-On",
           startUtc: startUtc,
           endUtc: endUtc,
           title: title,
@@ -1074,7 +1106,7 @@
             const aKey = a.allDay ? dateKeyToUtcMs(a.startDateKey) : new Date(a.startUtc).getTime();
             const bKey = b.allDay ? dateKeyToUtcMs(b.startDateKey) : new Date(b.startUtc).getTime();
             if (aKey !== bKey) return aKey - bKey;
-            // Put hotels before timed events on the same day
+            // Put all-day items before timed events on the same day
             if (a.allDay && !b.allDay) return -1;
             if (!a.allDay && b.allDay) return 1;
             return String(a.title).localeCompare(String(b.title));
@@ -1212,7 +1244,7 @@
         $("tileHotelsCount").textContent = String(hotels);
         const repSub = $("tileReportingSub");
         if (repSub) {
-          repSub.textContent = dayoffs > 0 ? "Work • +" + dayoffs + " DO" : "Work";
+          repSub.textContent = dayoffs > 0 ? "Sign-On • +" + dayoffs + " DO" : "Sign-On";
         }
       }
 
@@ -1228,7 +1260,7 @@
           extraEl.classList.add("hidden");
         }
 
-        // Index events by MYT dateKey (or local hotel dateKey range for all-day stays)
+        // Index events by MYT dateKey (or local hotel/DO# dateKey range for all-day stays)
         const byDay = {};
         function pushDay(key, item) {
           if (!byDay[key]) byDay[key] = [];
@@ -1284,7 +1316,7 @@
             : hasHotel
               ? "bg-mh-peachTint border-mh-terracottaBorder"
               : hasDayoff
-                ? "bg-[#FCF6F2] border-mh-terracottaBorder/85"
+                ? "bg-[#F8F5F1] border-mh-taupeBorder"
                 : isPrimaryMonth
                   ? "bg-white border-[#E4D9D0]"
                   : "bg-[#FAF6F2] border-[#ECE3DC] opacity-65";
@@ -1315,10 +1347,10 @@
             } else if (ev.type === "dayoff") {
               // Required day off (DO2, DO3, etc.) routed to Work calendar
               pills.push(
-                '<div class="rounded-md bg-mh-terracottaSoft border border-dashed border-mh-terracottaDark/60 px-1.5 py-1 text-[10px] leading-tight text-[#6C3F2D]" title="' + escapeHtml(ev.description || ev.title) + '">' +
+                '<div class="rounded-md bg-mh-taupeSoft border border-dashed border-mh-taupe/80 px-1.5 py-1 text-[10px] leading-tight text-mh-taupeDark" title="' + escapeHtml(ev.description || ev.title) + '">' +
                   '<div class="flex items-center justify-between gap-1">' +
                     '<span class="font-extrabold truncate">' + escapeHtml(ev.code || ev.title) + '</span>' +
-                    '<span class="px-1 py-px rounded bg-mh-terracotta/25 text-[8px] font-bold shrink-0">' + escapeHtml(it.badge) + '</span>' +
+                    '<span class="px-1 py-px rounded bg-mh-taupe/20 text-[8px] font-bold shrink-0">' + escapeHtml(it.badge) + '</span>' +
                   '</div>' +
                   (ev.subject
                     ? '<div class="text-[9px] font-medium truncate opacity-90">' + escapeHtml(ev.subject) + '</div>'
@@ -1326,6 +1358,7 @@
                 '</div>'
               );
             } else if (ev.type === "reporting") {
+              // Reporting / sign-on block routed to Sign-On calendar
               pills.push(
                 '<div class="rounded-md bg-mh-terracottaSoft border border-mh-terracotta/60 px-1.5 py-1 text-[10px] leading-tight text-[#6C3F2D]" title="' + escapeHtml(ev.description || ev.title) + '">' +
                   '<div class="font-bold truncate">' + escapeHtml(ev.shortLabel || ev.title) + '</div>' +
@@ -1375,9 +1408,11 @@
           const stripe = idx % 2 === 1 ? "bg-[#FAF6F2]" : "bg-white";
           const calBadge = ev.calendar === "Roster"
             ? '<span class="px-2 py-0.5 rounded-full bg-mh-oliveSoft text-mh-oliveDeep border border-mh-oliveBorder text-[10px] font-bold">Roster</span>'
-            : ev.calendar === "Work"
-              ? '<span class="px-2 py-0.5 rounded-full bg-mh-terracottaSoft text-mh-terracottaDark border border-mh-terracottaBorder text-[10px] font-bold">Work</span>'
-              : '<span class="px-2 py-0.5 rounded-full bg-mh-peachTint text-[#8A5A42] border border-[#DFBFA9] text-[10px] font-bold">Default</span>';
+            : ev.calendar === "Sign-On"
+              ? '<span class="px-2 py-0.5 rounded-full bg-mh-terracottaSoft text-mh-terracottaDark border border-mh-terracottaBorder text-[10px] font-bold">Sign-On</span>'
+              : ev.calendar === "Work"
+                ? '<span class="px-2 py-0.5 rounded-full bg-mh-taupeSoft text-mh-taupeDark border border-mh-taupeBorder text-[10px] font-bold">Work</span>'
+                : '<span class="px-2 py-0.5 rounded-full bg-mh-peachTint text-[#8A5A42] border border-[#DFBFA9] text-[10px] font-bold">Default</span>';
 
           const typeLabel = ev.type === "flight"
             ? (ev.workType === "PS" ? "Flight (PS)" : "Flight")
@@ -1392,7 +1427,7 @@
           if (ev.allDay && ev.type === "dayoff") {
             const spanDays = Math.max(0, diffDaysDateKey(ev.startDateKey, ev.endDateKey));
             mytCol =
-              '<div class="font-bold text-mh-terracottaDark">All day</div>' +
+              '<div class="font-bold text-mh-taupeDark">All day</div>' +
               '<div class="text-[11px] text-mh-muted tabular-nums">' +
               escapeHtml(
                 spanDays > 0
@@ -1426,7 +1461,7 @@
               const lRoll = eLoc.dateKey > sLoc.dateKey ? " (+1)" : "";
               localCol =
                 '<div class="tabular-nums">' + escapeHtml(sLoc.timeStr + " " + depInfo.label + " → " + eLoc.timeStr + " " + arrInfo.label + lRoll) + '</div>' +
-                '<div class="text-[10px] text-mh-muted">' + escapeHtml((ev.acType ? "A/C " + ev.acType : "") ) + '</div>';
+                '<div class="text-[10px] text-mh-muted">' + escapeHtml(ev.acType ? "A/C " + ev.acType : "") + '</div>';
             } else {
               const stInfo = getStationInfoAt(ev.station || "KUL", ev.endUtc);
               const sLoc = formatWithOffset(ev.startUtc, stInfo.offsetMin);
@@ -1604,24 +1639,23 @@
 
       function updateGoogleModalCounts(events) {
         let r = 0;
+        let s = 0;
         let w = 0;
-        let wDo = 0;
         let d = 0;
         (events || getActiveEvents()).forEach(function (ev) {
           if (ev.calendar === "Roster") r++;
-          else if (ev.calendar === "Work") {
-            w++;
-            if (ev.type === "dayoff") wDo++;
-          } else d++;
+          else if (ev.calendar === "Sign-On") s++;
+          else if (ev.calendar === "Work") w++;
+          else d++;
         });
         if ($("syncCountRoster")) $("syncCountRoster").textContent = String(r);
+        if ($("syncCountSignOn")) $("syncCountSignOn").textContent = String(s);
         if ($("syncCountWork")) $("syncCountWork").textContent = String(w);
         if ($("syncCountDefault")) $("syncCountDefault").textContent = String(d);
-        if ($("syncWorkLeadTag")) {
-          const base = state.leadHours === 0
+        if ($("syncSignOnLeadTag")) {
+          $("syncSignOnLeadTag").textContent = state.leadHours === 0
             ? "Rep (Exact)"
             : "Rep (-" + state.leadHours + "h)";
-          $("syncWorkLeadTag").textContent = wDo > 0 ? base + " + " + wDo + " DO" : base;
         }
       }
 
@@ -1689,9 +1723,9 @@
         if (state.events.length === 0) {
           setGoogleStatus("Upload an iFlightCMS roster file first, then tap Sync.");
         } else if (hasValidGoogleToken()) {
-          setGoogleStatus("Ready to sync " + state.events.length + " events across Roster, Work, and Default.");
+          setGoogleStatus("Ready to sync " + state.events.length + " events across Roster, Sign-On, Work, and Default.");
         } else {
-          setGoogleStatus("Sign in with Google to automatically create/update Roster, Work, and all-day Default hotel events.");
+          setGoogleStatus("Sign in with Google to automatically create/update Roster, Sign-On, Work, and all-day Default hotel events.");
         }
         $("googleSyncModal").classList.remove("hidden");
         updateGoogleModalUi();
@@ -1811,10 +1845,34 @@
         return resp.json();
       }
 
-      async function ensureTargetCalendars() {
+      async function createCustomCalendar(summary, description, bgHex) {
+        const created = await googleApiFetch("https://www.googleapis.com/calendar/v3/calendars", {
+          method: "POST",
+          body: JSON.stringify({
+            summary: summary,
+            description: description,
+            timeZone: "Asia/Kuala_Lumpur"
+          })
+        });
+        try {
+          await googleApiFetch(
+            "https://www.googleapis.com/calendar/v3/users/me/calendarList/" +
+            encodeURIComponent(created.id) + "?colorRgbFormat=true",
+            {
+              method: "PATCH",
+              body: JSON.stringify({ backgroundColor: bgHex, foregroundColor: "#FFFFFF" })
+            }
+          );
+        } catch (err) {
+          // Color styling is optional
+        }
+        return created.id;
+      }
+
+      async function ensureTargetCalendars(usedCalendars) {
         const listResp = await googleApiFetch("https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=writer");
         const items = (listResp && listResp.items) || [];
-        const map = { Roster: "", Work: "", Default: "primary" };
+        const map = { Roster: "", "Sign-On": "", Work: "", Default: "primary" };
 
         items.forEach(function (cal) {
           if (cal.primary) {
@@ -1825,57 +1883,33 @@
           }
           const summaryLower = String(cal.summary || "").trim().toLowerCase();
           if (summaryLower === "roster" && !map.Roster) map.Roster = cal.id;
+          if (summaryLower === "sign-on" && !map["Sign-On"]) map["Sign-On"] = cal.id;
           if (summaryLower === "work" && !map.Work) map.Work = cal.id;
         });
 
-        // Create "Roster" if missing
-        if (!map.Roster) {
-          const createdRoster = await googleApiFetch("https://www.googleapis.com/calendar/v3/calendars", {
-            method: "POST",
-            body: JSON.stringify({
-              summary: "Roster",
-              description: "Malaysia Airlines flight sectors synced by MH Calendar",
-              timeZone: "Asia/Kuala_Lumpur"
-            })
-          });
-          map.Roster = createdRoster.id;
-          try {
-            await googleApiFetch(
-              "https://www.googleapis.com/calendar/v3/users/me/calendarList/" +
-              encodeURIComponent(map.Roster) + "?colorRgbFormat=true",
-              {
-                method: "PATCH",
-                body: JSON.stringify({ backgroundColor: "#686D5A", foregroundColor: "#FFFFFF" })
-              }
-            );
-          } catch (err) {
-            // Color styling is optional
-          }
+        // Create missing secondary calendars only when needed for the events being synced
+        if (!map.Roster && (!usedCalendars || usedCalendars.Roster)) {
+          map.Roster = await createCustomCalendar(
+            "Roster",
+            "Malaysia Airlines flight sectors synced by MH Calendar",
+            "#686D5A"
+          );
         }
 
-        // Create "Work" if missing
-        if (!map.Work) {
-          const createdWork = await googleApiFetch("https://www.googleapis.com/calendar/v3/calendars", {
-            method: "POST",
-            body: JSON.stringify({
-              summary: "Work",
-              description: "Reporting times synced by MH Calendar",
-              timeZone: "Asia/Kuala_Lumpur"
-            })
-          });
-          map.Work = createdWork.id;
-          try {
-            await googleApiFetch(
-              "https://www.googleapis.com/calendar/v3/users/me/calendarList/" +
-              encodeURIComponent(map.Work) + "?colorRgbFormat=true",
-              {
-                method: "PATCH",
-                body: JSON.stringify({ backgroundColor: "#C48E76", foregroundColor: "#FFFFFF" })
-              }
-            );
-          } catch (err) {
-            // Color styling is optional
-          }
+        if (!map["Sign-On"] && (!usedCalendars || usedCalendars["Sign-On"])) {
+          map["Sign-On"] = await createCustomCalendar(
+            "Sign-On",
+            "Reporting / sign-on times synced by MH Calendar",
+            "#C48E76"
+          );
+        }
+
+        if (!map.Work && (!usedCalendars || usedCalendars.Work)) {
+          map.Work = await createCustomCalendar(
+            "Work",
+            "Required days off (DO#) synced by MH Calendar",
+            "#8A7968"
+          );
         }
 
         return map;
@@ -1911,11 +1945,12 @@
 
       function buildGoogleEventResource(ev) {
         const desc = (ev.description ? ev.description + "\n\n" : "") + "[RosterUID:" + ev.uid + "]";
+        // Omit "source" (Google Calendar API requires source.url and labels it as an email import);
+        // rosterApp is already stored cleanly in extendedProperties.private.
         const res = {
           summary: ev.title,
           location: ev.location || "",
           description: desc,
-          source: { title: "MH Calendar" },
           extendedProperties: {
             private: {
               rosterUid: ev.uid,
@@ -1975,12 +2010,14 @@
         googleState.syncing = true;
         setGoogleError("");
         setGoogleProgress(0, events.length);
-        setGoogleStatus("Preparing Roster, Work, and Default calendars…");
+        setGoogleStatus("Preparing Roster, Sign-On, Work, and Default calendars…");
         updateGoogleModalUi();
 
         let syncSummaryMsg = "";
         try {
-          const calIds = await ensureTargetCalendars();
+          const usedCalendars = {};
+          events.forEach(function (ev) { usedCalendars[ev.calendar || "Default"] = true; });
+          const calIds = await ensureTargetCalendars(usedCalendars);
           updateGoogleModalUi();
 
           let minMs = Infinity;
@@ -1994,8 +2031,6 @@
           const timeMinIso = new Date(minMs - 3 * 86400000).toISOString();
           const timeMaxIso = new Date(maxMs + 3 * 86400000).toISOString();
 
-          const usedCalendars = {};
-          events.forEach(function (ev) { usedCalendars[ev.calendar || "Default"] = true; });
           const existingByCal = {};
           const calNames = Object.keys(usedCalendars);
           for (let c = 0; c < calNames.length; c++) {
@@ -2014,6 +2049,9 @@
             const calId = calIds[calName] || calIds.Default;
             const res = buildGoogleEventResource(ev);
             const existing = (existingByCal[calName] || {})[ev.uid];
+
+            // Show which event is being processed before sending the API request
+            setGoogleStatus("Syncing " + (i + 1) + " of " + events.length + ": " + ev.title + "…");
 
             if (existing && existing.id) {
               const existingIsAllDay = Boolean(existing.start && existing.start.date);
@@ -2047,7 +2085,6 @@
             }
 
             setGoogleProgress(i + 1, events.length);
-            setGoogleStatus("Syncing event " + (i + 1) + " of " + events.length + "…");
           }
 
           syncSummaryMsg =
@@ -2628,11 +2665,10 @@
         const extracted = [];
         let currentDate = null;
         let lastFlightArrMs = 0;
-        let lastFlightDateKey = "";
         let pendingHotel = null;
         let currentCrewLine = banner.crewName ? "Crew: " + banner.crewName + (banner.crewMeta ? " (" + banner.crewMeta + ")" : "") : "";
 
-        function closePendingHotel(checkOutUtc, nextStn) {
+        function closePendingHotel(checkOutUtc) {
           if (!pendingHotel) return;
           const stInfo = getStationInfoAt(pendingHotel.station, pendingHotel.checkInUtc);
           const ciLocal = formatWithOffset(pendingHotel.checkInUtc, stInfo.offsetMin);
@@ -2651,7 +2687,6 @@
 
           let endDateKey = coLocal.dateKey;
           if (endDateKey < ciLocal.dateKey) endDateKey = ciLocal.dateKey;
-          // Ensure valid check-out if same-day layover
           const nights = diffDaysDateKey(ciLocal.dateKey, endDateKey);
           const cityName = STATION_CITY[pendingHotel.station] || pendingHotel.station;
           const localTimeNote =
@@ -2826,7 +2861,7 @@
             arrUtc = new Date(arrMs).toISOString();
           }
 
-          // Reporting time (creates a Work event)
+          // Reporting time (creates a Sign-On event)
           const repRaw = getCellText(line, col.report);
           const repParsed = parseTimeWithRollover(repRaw);
           let repUtc = "";
@@ -2851,14 +2886,14 @@
               "Reporting for " + flightNo + " (" + depStn + " → " + arrStn + ").",
               "Actual report deadline: " + repLocal.shortDate + " " + repLocal.timeStr + " " + repStInfo.label +
                 (depStn !== "KUL" ? " (" + repMyt.timeStr + " MYT)" : ""),
-              "Calendar: Work"
+              "Calendar: Sign-On"
             ];
             if (currentCrewLine) repDesc.push(currentCrewLine);
 
             extracted.push({
               uid: "REP_" + flightNo + "_" + depStn + "_" + repDateCompact + "_" + pad2(repMyt.hour) + pad2(repMyt.min),
               type: "reporting",
-              calendar: "Work",
+              calendar: "Sign-On",
               allDay: false,
               station: depStn,
               depStn: depStn,
@@ -2875,7 +2910,7 @@
 
           // If a hotel layover was open at this departure station, close it now
           if (pendingHotel && pendingHotel.station === depStn) {
-            closePendingHotel(repUtc || depUtc, arrStn);
+            closePendingHotel(repUtc || depUtc);
           }
 
           // Flight event (Roster calendar)
@@ -2918,7 +2953,7 @@
 
           // Open a new pending hotel layover if specified on this row
           if (hotelName && !/^(NIL|NONE|N\/A|-)$/i.test(hotelName)) {
-            if (pendingHotel) closePendingHotel(arrUtc, arrStn);
+            if (pendingHotel) closePendingHotel(arrUtc);
             pendingHotel = {
               station: arrStn,
               hotelName: hotelName,
@@ -2927,12 +2962,11 @@
           }
 
           lastFlightArrMs = arrMs;
-          lastFlightDateKey = arrMyt.dateKey;
         }
 
         // Close any trailing hotel stay at the end of the file
         if (pendingHotel) {
-          closePendingHotel("", "");
+          closePendingHotel("");
         }
 
         if (extracted.length === 0) {
